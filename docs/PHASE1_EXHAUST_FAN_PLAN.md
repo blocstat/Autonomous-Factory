@@ -67,7 +67,15 @@ The fan runs all the time, and we may not switch it. So, unlike the floor fan:
   - Snap the magnet on gently. Ceramic is brittle, so don't let it slam onto the plate.
   - Trace its outline on the plate with painter's tape or a marker, so remounts go back to the same spot and the same orientation.
   - Photograph it with the axis arrows visible.
-- **Wires.** Keep the Pmod jumper wires under about 15 cm (`docs/PHASE1_BRINGUP.md`). That is why the ESP32 sits on the wall right beside the plate. The USB cable to the laptop can be longer.
+- **Wires.** The bring-up guide says to keep the Pmod wires under about 15 cm. The site ribbon is longer, about 30–40 cm, with a taped join. It passed a home test on 29 Nov at the normal 8 MHz:
+  - a 300 s capture with no losses, no SPI errors, and noise on the reference;
+  - a 60 s wiggle test of the join and both connectors, with no errors.
+  - Captures: `data/measured/adxl355/raw/20261129-17*_desk-magnet_*`.
+  - The sensor answered only after its wires were reseated, so wrap a turn of tape around each connector block.
+- **Lessons from the home test.**
+  - Moving the USB cable caused a 2.6 s burst of lost data, so the Mac sits on a stable surface and the USB cable is taped down.
+  - Moving the ribbon shakes the board, so the ribbon is taped to the panel a few cm from the magnet.
+  - The sensor picked up footsteps through the floor, so nobody walks nearby during captures.
 
 ## Captures
 
