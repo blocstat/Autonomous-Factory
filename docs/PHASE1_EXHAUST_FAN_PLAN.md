@@ -8,6 +8,16 @@
 - Mounted on a steel frame plate bolted to a block wall. It runs all the time.
 - Rami has the building's permission to record it.
 
+**From Rami's photos (29 Nov), as read off the labels:**
+- **Fan.** Canarm HVAC, part and model P12-3, dated 03/20, made in Canada.
+- **Motor.** Genteq U144RS, 1/4 HP, 115 V, 60 Hz, 3.40 A, **1625 rpm**, capacitor 7.5 µF / 370 V.
+  - Thermally protected, class B insulation, "continuous air over" (cooled by its own airflow).
+  - Two speeds, black = HI and red = LO. Which one is wired is unknown.
+  - It is hung from a bracket behind the guard.
+- **Expected lines.** 1625 rpm is about 27.1 Hz, the 1× line; the real speed may differ by a few %. 120 Hz comes from the mains. Blade pass is the blade count × 1×.
+- **Blade count.** Not known. It does not need to be counted: the data shows it, because blade pass is the strongest k× line that is a whole multiple of 1×.
+- **The guard.** It is heavily coated with dust. Leave it as it is. If it is cleaned later, that is a natural change worth noting, not something we do.
+
 **What this is not:**
 - It is the first real machine in the project, but a result here only says what this sensor sees on this fan.
 - It is **not** evidence of fault detection or predictive maintenance.
@@ -95,10 +105,10 @@ python python/scripts/capture_adxl355.py --port /dev/cu.usbserial-0001 --mount e
 
 **Analysis changes needed before the session.** The floor-fan helper (`af_signal/rotor.py`) assumes 3 blades and a speed of 8–30 Hz.
 - Before the session, Claude will add the blade count and speed range as settings, with synthetic known-answer tests.
-- This needs the blade count and, if it can be read without touching anything, the nameplate rpm.
+- The speed search will cover about 20–30 Hz, around the nameplate's 27.1 Hz. The blade count will be found from the data and reported, not assumed.
 
 ## Open questions for Rami
 
-1. How many blades, counted from a safe distance? And is a nameplate with rpm readable without touching anything (a photo is fine)?
+1. ~~Blade count and nameplate.~~ Answered by the photos, except the blade count, which the data will give.
 2. How high is the plate off the floor?
 3. Is the space shared? When is a quiet hour to record?
