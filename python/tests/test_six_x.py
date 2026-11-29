@@ -124,3 +124,12 @@ def test_too_few_captures_is_inconclusive():
 def test_no_speed_match_means_speed_not_ruled_out():
     blocks, _ = session(carton=1.8, carton_speed_pct=3.0)  # carton far above every N speed
     assert six_x_verdict(blocks, []).verdict == "SPEED NOT RULED OUT"
+
+
+def test_mount_check_passes_a_steady_mount_and_flags_a_creeping_one():
+    from af_signal.six_x import mount_drift_g, mount_ok
+    steady = [np.array([0.018, 0.06, 0.99]) + d for d in (0, 0.01, -0.012, 0.02)]
+    creeping = [np.array([-0.089 + 0.0125 * k, 0.06, 0.99]) for k in range(11)]
+    assert mount_ok(steady)
+    assert mount_drift_g(creeping) == pytest.approx(0.125, abs=1e-6)
+    assert not mount_ok(creeping)

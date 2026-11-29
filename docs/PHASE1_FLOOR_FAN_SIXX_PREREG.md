@@ -127,6 +127,25 @@ Code: `python/af_signal/six_x.py` (`six_x_verdict`) and `python/scripts/fan_six_
 
 The INCONCLUSIVE rate (about 2 in 10) comes mostly from the no-carton controls. Restarts and speed scatter move 6× more than they move the speed.
 
+## Amendment for the rerun (29 Nov, before any rerun data)
+
+The first session (29 Nov, 10:09–11:38) found the sensor partly detached afterwards (`docs/PHASE1_FLOOR_FAN_SIXX_RESULT_2026-11-29.md`). Rami chose to rerun the same session. The rule above is **unchanged**. Two things are added:
+
+- **Mount check (session validity).** From the first capture of block 2 to the end check, no axis of the captures' mean g may move by more than **0.05 g** (about 3°).
+  - If it does, the script prints MOUNT MOVED and the session is not valid, whatever the verdict.
+  - For scale, 28 Nov moved 0.032 g over the same span, and the first 29 Nov session moved 0.12 g.
+  - Code: `mount_drift_g` and `mount_ok` in `six_x.py`, printed by `fan_six_x_test.py` under the verdict.
+- **Remount before the rerun.** The sensor goes back on its outline on the switch box, fixed firmly:
+  - thin tape, no foam;
+  - its cable taped down a few cm away, so the cable cannot pull on the board.
+  - Its mean g is reported after every block, so a creeping mount is seen during the session.
+
+The rerun's files are named `20261129-12*` and later. Run the script on those files only:
+
+```bash
+python python/scripts/fan_six_x_test.py data/measured/adxl355/raw/20261129-1[2-9]*_fan-box-top_*
+```
+
 ## Running it
 
 ```bash
