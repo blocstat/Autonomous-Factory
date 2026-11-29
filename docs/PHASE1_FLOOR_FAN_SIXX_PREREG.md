@@ -48,6 +48,7 @@ Each carton block's 6× x level was compared with the mean of the no-carton bloc
 - **What it is.** The same outline as the carton, cut from the same carton, with the middle cut out. It leaves a border strip about 3 cm wide.
 - **How it goes on.** It is taped on the same corner marks in the same way.
 - **What it tests.** It touches the guard like the carton does, but blocks almost no air.
+- **Illustration.** `docs/img/floor_fan_sixx_frame.jpg` shows the carton, the frame and the order of blocks.
 
 ## Safety and setup (same as the speed test)
 
