@@ -197,6 +197,22 @@ To re-check saved files later: `python python/scripts/analyze_adxl355.py data/me
 
 Say "done" in the thread. Claude reads the three CSV files from the repository folder on the Mac, checks the numbers and adds them to `docs/DEVELOPMENT_SETUP.md` as the first full-rate ADXL355 record.
 
+## Static flip test (V1b sensor sanity)
+
+Six still captures, one per orientation, so each axis points straight up and then straight down. Gravity is the 1 g reference. An axis pointing up reads about +1 g. `flip-xdown` means the +X axis points down. Close anything else that has the serial port open, then run one capture per condition (`flip-xup`, `flip-xdown`, `flip-yup`, `flip-ydown`, `flip-zup`, `flip-zdown`):
+
+```bash
+python python/scripts/capture_adxl355.py --port /dev/cu.usbserial-0001 --condition flip-xup --mount <mount> --repeat 1
+```
+
+From the repository root, after all six files exist:
+
+```bash
+python python/scripts/flip_test.py data/measured/adxl355/raw/*_adxl355_flip-*.csv
+```
+
+The script prints a row per capture and a row per axis, and writes `data/measured/adxl355/out/flip_test_summary.csv` (that directory is not committed). Exit 0 means every judged check passed. The limits are provisional and not yet pre-registered. No flip-test captures are in the repository yet.
+
 ## What step 2 proves and does not prove
 
 It proves the wiring, the SPI settings and the data decoding (ID registers are fixed values; gravity is a known 1 g input). It does not test sample rate, noise or vibration: that is step 3 above.
