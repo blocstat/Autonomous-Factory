@@ -216,6 +216,8 @@ Each level is a gate. Don't move up until the level below passes, and record fai
 | V4 False positives | Long normal run, plus speed changes and remounts, scored against the baseline. | Measured false-alarm rate on held-out normal data at the chosen threshold; documented list of what triggers false alarms. | ADXL355 |
 | ML gate | — | Consider ML only if V3/V4 show a specific limitation of the statistical baseline **and** there is enough labelled data to train and hold out. | — |
 
+**Status, 29 Nov 2026:** V1 PASSED on the real ADXL355 (65 min, no losses; see `docs/PHASE1_V1_INTEGRITY_RESULT_2026-11-29.md`).
+
 V0 can be done today with no hardware. V1–V4 need the sensor. The phone experiment can rehearse V2–V3 at lower fidelity.
 
 **Optional external check:** public bearing-fault datasets (for example the Case Western Reserve University bearing data) are widely used for algorithm testing. Use them only to exercise code and to study the bandwidth question in A2. Results on them say nothing about this hardware. Check their terms of use first.
