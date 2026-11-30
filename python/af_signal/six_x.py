@@ -214,3 +214,30 @@ def six_x_verdict(blocks: list[list[tuple[float, float]]],
                        f"and {PASS_RATIO}x")
         out.verdict = "DETECTED, CAUSE UNCLEAR"
     return out
+
+
+# ---------------------------------------------------------------------------
+# Mount check, added on 29 November 2026 after the first 6x session (the sensor
+# was found partly detached), before any rerun data. It does not change the
+# verdict above; it says whether the session is valid.
+#
+# The static gravity reading (mean g per axis of each capture) shows a sensor
+# that tilts or slides. From the first capture of block 2 to the end check,
+# no axis may move by more than MOUNT_LIMIT_G (max minus min of the capture
+# means). 0.05 g is about 3 degrees. On 28 Nov the same span moved 0.032 g;
+# on 29 Nov, with the sensor partly detached, 0.12 g.
+
+MOUNT_LIMIT_G = 0.05
+
+
+def mount_drift_g(capture_means: list[np.ndarray]) -> float:
+    """Largest max-minus-min, over the three axes, of the captures' mean g."""
+    if len(capture_means) < 2:
+        return float("nan")
+    m = np.asarray(capture_means, dtype=np.float64)
+    return float(np.max(m.max(axis=0) - m.min(axis=0)))
+
+
+def mount_ok(capture_means: list[np.ndarray]) -> bool:
+    drift = mount_drift_g(capture_means)
+    return bool(np.isfinite(drift) and drift <= MOUNT_LIMIT_G)

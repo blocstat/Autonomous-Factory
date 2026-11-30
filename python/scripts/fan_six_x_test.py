@@ -28,7 +28,8 @@ if str(ROOT) not in sys.path:
 
 from af_signal.adxl355_stream import LSB_PER_G, load_capture_csv  # noqa: E402
 from af_signal.six_x import (  # noqa: E402
-    MATCHED_PASS, ORDER, PASS_RATIO, SPEED_MATCH, six_x, six_x_verdict, warmup_reference,
+    MATCHED_PASS, MOUNT_LIMIT_G, ORDER, PASS_RATIO, SPEED_MATCH, mount_drift_g, mount_ok, six_x,
+    six_x_verdict, warmup_reference,
 )
 from af_signal.weight_test import BUMP_KURTOSIS, ODR_FALLBACK_HZ, quality_problems, rub_level  # noqa: E402
 
@@ -43,11 +44,15 @@ def main(argv=None) -> int:
     print("data_origin: adxl355 (real measurement). Household fan, not a machine.\n")
     blocks: list[tuple[str, list[tuple[float, float]]]] = []
     warm: list[tuple[float, float]] = []
+    means: list[tuple[str, np.ndarray]] = []  # from block 2 on, for the mount check
     for path in args.files:
         loaded = load_capture_csv(path)
         condition = loaded.header.get("condition", "?")
         if condition in SKIP:
             print(f"{path.name}: {condition}, skipped")
+            if condition == "fan-off" and blocks:
+                g_off = load_capture_csv(path).counts.astype(np.float64) / LSB_PER_G
+                means.append((path.name, g_off.mean(axis=0)))
             continue
         try:
             rate = float(loaded.header.get("odr_estimate_hz", ""))
@@ -68,6 +73,7 @@ def main(argv=None) -> int:
         if kurt > BUMP_KURTOSIS:
             problems.append(f"bump (kurtosis {kurt:.1f})")
         r = six_x(g, rate)
+        means.append((path.name, g.mean(axis=0)))
         flag = f"  LEFT OUT: {', '.join(problems)}" if problems else ""
         lv = " ".join(f"{v * 1e6:6.0f}" for v in r.level_g)
         print(f"{path.name}: {condition}, fine speed {r.speed_hz:.4f} Hz, 6x x/y/z {lv} ug, "
@@ -98,6 +104,12 @@ def main(argv=None) -> int:
     print(f"\nVERDICT: {v.verdict}")
     for reason in v.reasons:
         print(f"  - {reason}")
+    drift = mount_drift_g([m for _, m in means])
+    status = "OK" if mount_ok([m for _, m in means]) else "MOUNT MOVED: the session is not valid"
+    print(f"\nMOUNT CHECK: static g moved by {drift:.3f} g from block 2 to the end check "
+          f"(limit {MOUNT_LIMIT_G} g): {status}")
+    for name, m in means:
+        print(f"  {name}: mean g x {m[0]:+.4f}  y {m[1]:+.4f}  z {m[2]:+.4f}")
     return 0
 
 
