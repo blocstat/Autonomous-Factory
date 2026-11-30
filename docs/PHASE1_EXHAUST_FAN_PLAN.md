@@ -112,8 +112,10 @@ python python/scripts/capture_adxl355.py --port /dev/cu.usbserial-0001 --mount e
 - **Mount check.** Largest change in any axis of the captures' mean g, over the `steady` captures (blocks 0, 4 and 5). The limit is 0.05 g, as in the 6× rerun amendment.
 
 **Analysis changes needed before the session.** The floor-fan helper (`af_signal/rotor.py`) assumes 3 blades and a speed of 8–30 Hz.
-- Before the session, Claude will add the blade count and speed range as settings, with synthetic known-answer tests.
-- The speed search will cover about 20–30 Hz, around the nameplate's 27.1 Hz. The blade count will be found from the data and reported, not assumed.
+- Claude has added the blade count and speed range as settings (`RotorConfig` in `af_signal/rotor.py`), with synthetic known-answer tests in `tests/test_rotor.py`. This was done on 29 November, after the captures but before any analysis of them.
+- `--fan exhaust` searches the speed over 20–30 Hz, around the nameplate's 27.1 Hz. The blade count is found from the data and reported, not assumed.
+- Limit: finding the blade count needs a visible 1× (or 2×) line. If only the blade-pass lines show, the speed and blade count are ambiguous, and the report will say so.
+- Command: `python python/scripts/fan_characterise.py --fan exhaust data/measured/adxl355/raw/20261129-*_exhaust-plate_*.csv.gz`
 
 ## Open questions for Rami
 
