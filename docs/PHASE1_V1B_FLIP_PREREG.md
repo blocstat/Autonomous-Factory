@@ -1,6 +1,6 @@
 # V1b static flip test: plan and pass limits (pre-registered)
 
-**Status:** written 30 November 2026 (evening, Toronto), before any flip-test capture exists. Rami can change anything here until the first capture. After that, nothing changes.
+**Status:** written 30 November 2026 (evening, Toronto), before any flip-test capture exists. **Rami approved the limits at 9:47 PM Toronto on 30 November 2026 ("LIMIT OK"), before the first capture.** Nothing here changes after the first capture.
 
 **What it is:** the V1b "sensor sanity" step of the validation ladder (`docs/SYSTEMS_ENGINEERING_REVIEW.md`). The sensor is held still in 6 orientations so each axis points straight up, then straight down. Gravity is a free 1 g reference. The result gives each axis's **gain** (scale) and **offset** (zero error). No machine is involved. A pass says the sensor and the data path read gravity correctly; it says nothing about fault detection.
 
