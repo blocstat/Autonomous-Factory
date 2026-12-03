@@ -11,7 +11,7 @@ Prints PASS/FAIL/CHECK per capture and writes data/measured/adxl355/out/
 summary.csv plus one noise-density PNG per capture.
 
 --calibrated also prints each value raw and corrected side by side, using the
-V1b calibration (calibration/adxl355_2026-11-30.json, provisional) or the file
+V1b calibration (calibration/adxl355_2026-11-30.json, locked 2026-12-03) or the file
 given with --calibration-file. The checks stay on raw values, because their
 limits were set on raw values; the plot stays raw too. The raw files are
 never changed.

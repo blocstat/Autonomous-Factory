@@ -13,7 +13,7 @@ so the same lines are compared. A "steady-long" capture is also cut into 30 s
 pieces. The mount check is max - min of the mean g over the "steady" captures.
 
 --calibrated reports line levels in corrected g, using the V1b calibration
-(calibration/adxl355_2026-11-30.json, provisional) or --calibration-file.
+(calibration/adxl355_2026-11-30.json, locked 2026-12-03) or --calibration-file.
 Each capture's mean g is then printed raw and corrected. Spreads and wall
 ratios do not change (the gain cancels). The mount check stays on raw mean g,
 because its limit was set on raw values. Without the flag, everything is raw,

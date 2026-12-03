@@ -58,7 +58,7 @@ def test_stored_v1b_file_matches_the_results_doc():
     assert cal.file == DEFAULT_CALIBRATION.name == "adxl355_2026-11-30.json"
     assert cal.date == "2026-11-30"
     assert "PR #21" in cal.source
-    assert "provisional" in cal.status
+    assert cal.status.startswith("locked")  # repeat flip 2026-12-03 STABLE
     assert [round(g, 4) for g in cal.gains] == [1.0099, 1.0221, 1.0365]
     assert [round(o * 1e3, 1) for o in cal.offsets_g] == [10.6, -1.4, -41.2]
 
@@ -218,12 +218,20 @@ def test_scripts_stop_on_a_bad_calibration_file(tmp_path, script_name, capsys):
 # --- MEASURED regression ----------------------------------------------------------
 
 
-def test_stored_calibration_brings_the_measured_flip_set_to_one_g():
-    """MEASURED 2026-11-30 captures: corrected |g| was 1.0001-1.0011 in the results doc."""
-    names = ["2220_*xup", "2222_*xdown", "2237_*yup", "2241_*ydown", "2243_*zup", "2245_*zdown"]
-    files = [next(iter(sorted(RAW.glob(f"20261130-{name}_*.csv"))), None) for name in names]
+@pytest.mark.parametrize(
+    "date, names",
+    [
+        ("20261130", ["2220_*xup", "2222_*xdown", "2237_*yup", "2241_*ydown", "2243_*zup",
+                      "2245_*zdown"]),
+        ("20261203", ["0015_*xup", "0018_*xdown", "0021_*yup", "0025_*ydown", "0001_*zup",
+                      "0013_*zdown"]),
+    ],
+)
+def test_stored_calibration_brings_the_measured_flip_sets_to_one_g(date, names):
+    """MEASURED captures: corrected |g| was 1.0001-1.0011 in both results docs."""
+    files = [next(iter(sorted(RAW.glob(f"{date}-{name}_*.csv"))), None) for name in names]
     if any(path is None for path in files):
-        pytest.skip("2026-11-30 flip captures not in this checkout")
+        pytest.skip(f"{date} flip captures not in this checkout")
     cal = load_calibration()
     for path in files:
         raw = settled_means_g(load_capture_csv(path))
