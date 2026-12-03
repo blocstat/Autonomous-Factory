@@ -3,13 +3,48 @@
   "date": "2026-11-30",
   "method": "six-position static flip test (V1b), one 30 s capture per position, mount flip-box",
   "source": "PR #21, docs/PHASE1_V1B_FLIP_RESULT_2026-11-30.md (official run of python/scripts/flip_test.py)",
-  "status": "provisional: not yet confirmed by a repeat flip test on another day",
-  "temperature_c": [22.2, 23.8],
+  "status": "locked: confirmed STABLE by the repeat flip test of 2026-12-03 (PR #23 rule, docs/PHASE1_V1B_REPEAT_RESULT_2026-12-03.md); checked at 22-25 C only",
+  "temperature_c": [
+    22.2,
+    23.8
+  ],
   "formula": "corrected_g = (raw_counts / nominal_lsb_per_g - offset_mg / 1000) / gain",
   "nominal_lsb_per_g": 256000,
   "axes": {
-    "x": {"gain": 1.009949, "offset_mg": 10.597},
-    "y": {"gain": 1.022107, "offset_mg": -1.440},
-    "z": {"gain": 1.036497, "offset_mg": -41.206}
+    "x": {
+      "gain": 1.009949,
+      "offset_mg": 10.597
+    },
+    "y": {
+      "gain": 1.022107,
+      "offset_mg": -1.44
+    },
+    "z": {
+      "gain": 1.036497,
+      "offset_mg": -41.206
+    }
+  },
+  "confirmation": {
+    "date": "2026-12-03",
+    "rule": "each gain within +/-0.5 % and each offset within +/-5 mg of the stored value (docs/PHASE1_V1B_REPEAT_PREREG.md)",
+    "verdict": "STABLE",
+    "temperature_c": [
+      22.2,
+      25.3
+    ],
+    "axes": {
+      "x": {
+        "gain": 1.009786,
+        "offset_mg": 11.253
+      },
+      "y": {
+        "gain": 1.021636,
+        "offset_mg": -1.371
+      },
+      "z": {
+        "gain": 1.036474,
+        "offset_mg": -40.787
+      }
+    }
   }
 }

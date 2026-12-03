@@ -8,8 +8,8 @@ without redoing any capture:
 
 Gains and offsets come from a six-position flip test (``af_signal.flip_test``)
 and are stored as JSON under ``calibration/`` at the repository root. The
-2026-11-30 values are provisional until a repeat flip test on another day
-shows the gains have stayed put.
+2026-11-30 values were locked after the repeat flip test of 2026-12-03
+(docs/PHASE1_V1B_REPEAT_RESULT_2026-12-03.md), checked at 22-25 C.
 
 Judged checks whose limits were set on raw values (gravity 0.92-1.08 g,
 mount drift, flip-test limits) keep using raw values. The calibration only

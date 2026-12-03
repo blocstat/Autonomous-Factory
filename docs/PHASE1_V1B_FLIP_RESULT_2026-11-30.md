@@ -79,7 +79,7 @@ y and z come from single captures and are unaffected. Every combination gives th
   - z: gain 1.0365, offset −41.2 mg
 - **Effect on earlier results:** vibration amplitudes reported so far used the nominal 256,000 LSB/g. On z, the axis used most, they read about 3.6 % high. That is far smaller than the remount spreads (17–30 %) and the ratios the earlier verdicts used, so no earlier verdict changes. Ratios between captures are unaffected by gain.
 - **Not yet known:** whether these values hold over temperature (only 22–24 °C here) or over time. A repeat flip on another day would show that.
-- **Applied in software:** the exact values are stored in `calibration/adxl355_2026-11-30.json` (provisional) and used by `analyze_adxl355.py` and `exhaust_baseline.py` with `--calibrated`. See `calibration/README.md`. Raw captures and firmware are unchanged.
+- **Applied in software:** the exact values are stored in `calibration/adxl355_2026-11-30.json` (locked on 3 Dec 2026 after the repeat flip test, `docs/PHASE1_V1B_REPEAT_RESULT_2026-12-03.md`) and used by `analyze_adxl355.py` and `exhaust_baseline.py` with `--calibrated`. See `calibration/README.md`. Raw captures and firmware are unchanged.
 
 ## Files
 
