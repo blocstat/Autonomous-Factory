@@ -10,11 +10,17 @@ No machine is involved. This says nothing about fault detection.
 
 ## Procedure
 
-Same as `docs/PHASE1_V1B_FLIP_PREREG.md` (PR #20): same box (`flip-box`), same table, 5 minutes of warm-up, one 30 s capture per position in the order zup, zdown, xup, xdown, yup, ydown, same redo rule (one redo per position, only for a wrong label, a data-path failure, or a touch or bump, stated in `--note`, first file moved to `raw/discard/`).
+Same as `docs/PHASE1_V1B_FLIP_PREREG.md` (PR #20), except the X and Y mount below: Z in the same box (`flip-box`) on the same table, 5 minutes of warm-up, one 30 s capture per position in the order zup, zdown, xup, xdown, yup, ydown, same redo rule (one redo per position, only for a wrong label, a data-path failure, or a touch or bump, stated in `--note`, first file moved to `raw/discard/`).
 
 Re-taping the sensor in the box is allowed. Gain is a property of the sensor, so a different placement makes the test stronger, not weaker.
 
-**X and Y positions against the pole (Rami's choice, 2 Dec, before any capture):** for xup, xdown, yup and ydown the box stands on its face on a flat surface and is pushed flat against a vertical pole (a wall corner) to square it, then let go. It is not held by hand and not pressed during the capture. Z up and Z down stay flat on the table. Keep `--mount flip-box` so the analysis finds the files, and add `--note "against pole"`. Why it helps: tilt lowers the gain estimate by 1 − cos(tilt), so 2° costs 0.06 % but 5.7° would cost the whole 0.5 %. The cross-axis readings show the tilt (0.035 g is about 2°); on 30 November one position reached 0.068 g. **Added redo reason for tonight:** if either cross axis in the printed `mean g` line is above 0.035 g, the box may be reseated and that position redone once, with a note (same rules as the other redo reasons). The second capture is used whatever it reads.
+**X and Y positions on the pole with the magnet mount (Rami's choice, 2 Dec, before any capture):** for xup, xdown, yup and ydown the sensor leaves the box and sits on its magnet base, stuck to a vertical pole (a painted wall corner with a steel corner bead). With the magnet under the sensor, Z points straight out of the pole (horizontal), and X and Y lie along the pole. The four positions are made by turning the sensor in 90° steps on the pole. Labels: `--mount flip-pole` and `--note "magnet on pole"`. Z up and Z down stay in the box on the table (`--mount flip-box`), as on 30 November. Each axis's gain and offset use only its own up and down captures, so mixing the two mounts for different axes is fine. Mixing them within one axis is not allowed.
+
+The magnet must sit flat and firm on the pole. If it grips only on an edge or corner and can rock, the pole is not used and X and Y go back in the box (decided now, so no choice after seeing data). Before each pole capture: let go, wait 5 seconds, and check that the sensor has not slid or turned. The board's pins must not touch the pole (the paint is not relied on as insulation); USB 5 V only.
+
+Why tilt matters tonight: tilt lowers the gain estimate by 1 − cos(tilt), so 2° costs 0.06 %, but 5.7° would cost the whole 0.5 %. The cross-axis readings show the tilt (0.035 g is about 2°); on 30 November one position reached 0.068 g. On the pole, the z reading shows whether the pole is plumb, and the other in-plane axis shows how square the 90° turn is.
+
+**Added redo reasons for tonight:** (a) either cross axis in the printed `mean g` line above 0.035 g, or (b) the sensor slid or turned on the pole. The sensor may then be reseated and that position redone once, with a note (same rules as the other redo reasons). The second capture is used whatever it reads.
 
 **After each capture, read the printed `mean g` line before moving on.** The labelled axis must read about ±1 g with the right sign. (On 30 November, two files were mislabelled and X down was taken 4 times.)
 
@@ -59,8 +65,8 @@ Use `main` (it has PR #22). The 30 November files are in the same folder, so pic
 git checkout main && git pull
 source .venv/bin/activate
 R=data/measured/adxl355/raw
-python python/scripts/flip_test.py $R/2026120[23]-*_adxl355_flip-*_flip-box_r*.csv
-python python/scripts/analyze_adxl355.py $R/2026120[23]-*_adxl355_flip-*_flip-box_r*.csv --calibrated
+python python/scripts/flip_test.py $R/2026120[23]-*_adxl355_flip-*_r*.csv
+python python/scripts/analyze_adxl355.py $R/2026120[23]-*_adxl355_flip-*_r*.csv --calibrated
 ```
 
 Expected from the first command: exit code 2 (strict limits) and the axis table with tonight's gains and offsets. Paste both outputs; the comparison with the stored values is plain subtraction and goes into the results note.
