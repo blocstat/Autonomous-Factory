@@ -33,6 +33,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from af_signal.adxl355_noise import sensor_value_problems  # noqa: E402
 from af_signal.adxl355_stream import LSB_PER_G, load_capture_csv  # noqa: E402
 from af_signal.baseline import EXHAUST_LINES, line_rms, max_over_min, split_blocks  # noqa: E402
 from af_signal.calibration import DEFAULT_CALIBRATION, load_calibration  # noqa: E402
@@ -86,7 +87,10 @@ def main(argv=None) -> int:
         g = raw if calibration is None else calibration.apply(raw)
         caps.append({
             "name": path.name, "condition": h.get("condition", "?"), "g": g, "rate": rate,
-            "index": loaded.index, "quality": quality_problems(h),
+            "index": loaded.index,
+            "quality": quality_problems(h) + tuple(
+                f"{axis} {text}" for axis, (result, text) in sensor_value_problems(loaded).items()
+                if result == "FAIL"),
             "time": datetime.fromisoformat(h["captured_at"]),
             "mean_g": g.mean(axis=0), "mean_g_raw": raw.mean(axis=0),
         })

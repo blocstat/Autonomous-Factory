@@ -29,6 +29,16 @@ ODR_PASS_HZ = (3944.0, 4056.0)  # 4000 Hz +/-1.4 % (data sheet clock tolerance)
 GRAVITY_PASS_G = (0.92, 1.08)  # 1 g +/-8 % (sensitivity tolerance)
 TEMP_PASS_C = (15.0, 40.0)
 SETTLE_S = 0.5  # skip the first half second after the sensor leaves standby
+# 20-bit two's-complement limits of the raw counts (+/-2.048 g at 256,000 LSB/g).
+# A sample at either limit is clipped, or the sensor or its wiring reports
+# all ones or all zeros: on 3 Dec 2026 a capture read x and z at +524,287 for
+# 30 s while every data-path counter stayed at zero.
+COUNTS_MAX = 524287
+COUNTS_MIN = -524288
+# A real axis at rest shows hundreds of distinct values (noise ~100 counts SD).
+STUCK_DISTINCT_MAX = 10
+# More clipped samples than this fraction is a FAIL; fewer is a CHECK (brief clipping).
+CLIP_FAIL_FRACTION = 0.001
 AXES = ("x", "y", "z")
 
 
@@ -90,6 +100,43 @@ def summarize(
     return row
 
 
+def sensor_value_problems(
+    capture: LoadedCapture, settle_s: float = SETTLE_S
+) -> dict[str, tuple[str, str]]:
+    """Per-axis problems in the values themselves, after ``settle_s``.
+
+    Returns ``{axis: (result, detail)}``, empty when every axis looks like a sensor:
+
+    - ``"FAIL"``: the axis is stuck (at most ``STUCK_DISTINCT_MAX`` distinct
+      values, which real sensor noise never gives), or more than
+      ``CLIP_FAIL_FRACTION`` of its samples sit at the 20-bit limit.
+    - ``"CHECK"``: a few samples at the limit, i.e. brief clipping, for example a
+      knock or a fan start-up transient. The data is real but those peaks are cut.
+
+    The data-path counters cannot see either problem: the frames arrive intact.
+    """
+    start = int(round(settle_s * capture.odr_hz))
+    counts = np.asarray(capture.counts[start:])
+    problems: dict[str, tuple[str, str]] = {}
+    if counts.shape[0] == 0:
+        return problems
+    for i, axis in enumerate(AXES):
+        column = counts[:, i]
+        at_limit = int(np.count_nonzero((column >= COUNTS_MAX) | (column <= COUNTS_MIN)))
+        distinct = int(np.unique(column).size)
+        parts = []
+        result = ""
+        if at_limit:
+            parts.append(f"{at_limit} of {column.size} samples at full scale")
+            result = "FAIL" if at_limit > CLIP_FAIL_FRACTION * column.size else "CHECK"
+        if distinct <= STUCK_DISTINCT_MAX:
+            parts.append(f"stuck ({distinct} distinct value{'s' if distinct != 1 else ''})")
+            result = "FAIL"
+        if parts:
+            problems[axis] = (result, ", ".join(parts))
+    return problems
+
+
 def checks(capture: LoadedCapture, row: dict[str, object]) -> list[Check]:
     header = capture.header
     status = [parse_text_line(line)[1] for line in capture.text_lines
@@ -110,6 +157,15 @@ def checks(capture: LoadedCapture, row: dict[str, object]) -> list[Check]:
     counter("FIFO overruns", last.get("fifo_overruns"), "firmware")
     counter("dropped FIFO words", last.get("dropped_words"), "firmware")
     counter("SPI errors", last.get("spi_errors"), "firmware")
+
+    values = sensor_value_problems(capture)
+    if values:
+        detail = "; ".join(f"{axis}: {text}" for axis, (_r, text) in values.items())
+        result = "FAIL" if any(r == "FAIL" for r, _t in values.values()) else "CHECK"
+        cause = "sensor or wiring" if result == "FAIL" else "brief clipping"
+        out.append(Check("sensor values", result, f"{detail} ({cause}; frames intact)"))
+    else:
+        out.append(Check("sensor values", "PASS", "no axis stuck or at full scale"))
 
     odr = header.get("odr_estimate_hz", "")
     try:
