@@ -57,10 +57,19 @@ def band_median(freqs: np.ndarray, values: np.ndarray, band: tuple[float, float]
     return float(np.median(values[mask]))
 
 
-def summarize(capture: LoadedCapture, settle_s: float = SETTLE_S) -> dict[str, object]:
+def summarize(
+    capture: LoadedCapture, settle_s: float = SETTLE_S, calibration=None
+) -> dict[str, object]:
+    """Data-path counts, mean, SD and noise density per axis, and |g|.
+
+    ``calibration`` (an ``af_signal.calibration.Calibration``) corrects the
+    values in g first; ``None`` (the default) keeps raw, uncalibrated values.
+    """
     rate = capture.odr_hz
     start = int(round(settle_s * rate))
     g = capture.g[start:]
+    if calibration is not None:
+        g = calibration.apply(g)
     if g.shape[0] < 2048:
         raise ValueError(f"{capture.source_file}: too short after settling ({g.shape[0]} sets)")
     expected = int(capture.index[-1] - capture.index[0] + 1)

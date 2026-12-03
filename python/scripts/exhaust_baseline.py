@@ -11,6 +11,13 @@ Fan speed: fine speed (1x, 2x, 3x, 6x; 3 blades) per capture on the plate.
 Wall-reference captures ("wall-ref") are measured at the plate's median speed,
 so the same lines are compared. A "steady-long" capture is also cut into 30 s
 pieces. The mount check is max - min of the mean g over the "steady" captures.
+
+--calibrated reports line levels in corrected g, using the V1b calibration
+(calibration/adxl355_2026-11-30.json, provisional) or --calibration-file.
+Each capture's mean g is then printed raw and corrected. Spreads and wall
+ratios do not change (the gain cancels). The mount check stays on raw mean g,
+because its limit was set on raw values. Without the flag, everything is raw,
+as in the 2026-11-29 results.
 """
 
 from __future__ import annotations
@@ -28,6 +35,7 @@ if str(ROOT) not in sys.path:
 
 from af_signal.adxl355_stream import LSB_PER_G, load_capture_csv  # noqa: E402
 from af_signal.baseline import EXHAUST_LINES, line_rms, max_over_min, split_blocks  # noqa: E402
+from af_signal.calibration import DEFAULT_CALIBRATION, load_calibration  # noqa: E402
 from af_signal.fine_speed import fine_speed  # noqa: E402
 from af_signal.rotor import BROADBAND_HZ, WARMUP_PIECE_S  # noqa: E402
 from af_signal.six_x import MOUNT_LIMIT_G, mount_drift_g  # noqa: E402
@@ -53,7 +61,18 @@ def mg(v: float) -> str:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     ap.add_argument("files", nargs="+", type=Path)
+    ap.add_argument("--calibrated", action="store_true",
+                    help="report levels corrected with the stored calibration")
+    ap.add_argument("--calibration-file", type=Path, default=DEFAULT_CALIBRATION,
+                    help="calibration JSON used with --calibrated (default: V1b 2026-11-30)")
     args = ap.parse_args(argv)
+    calibration = None
+    if args.calibrated:
+        try:
+            calibration = load_calibration(args.calibration_file)
+        except ValueError as error:
+            print(f"ERROR: {error}")
+            return 1
 
     caps = []
     for path in sorted(args.files, key=lambda p: p.name):
@@ -63,12 +82,13 @@ def main(argv=None) -> int:
             rate = float(h.get("odr_estimate_hz", ""))
         except ValueError:
             rate = ODR_FALLBACK_HZ
-        g = loaded.counts.astype(np.float64) / LSB_PER_G
+        raw = loaded.counts.astype(np.float64) / LSB_PER_G
+        g = raw if calibration is None else calibration.apply(raw)
         caps.append({
             "name": path.name, "condition": h.get("condition", "?"), "g": g, "rate": rate,
             "index": loaded.index, "quality": quality_problems(h),
             "time": datetime.fromisoformat(h["captured_at"]),
-            "mean_g": g.mean(axis=0),
+            "mean_g": g.mean(axis=0), "mean_g_raw": raw.mean(axis=0),
         })
     t0 = caps[0]["time"]
     blocks = split_blocks([(c["time"] - t0).total_seconds() for c in caps],
@@ -86,8 +106,14 @@ def main(argv=None) -> int:
         c["m"] = measures(c["g"], c["rate"], f0)
         c["kurt"] = rub_level(c["g"], c["rate"])[1]
 
-    print("data_origin: adxl355 (real measurement, uncalibrated +/-8 %). Descriptive only; "
-          "not fault detection.")
+    if calibration is None:
+        print("data_origin: adxl355 (real measurement, uncalibrated +/-8 %). Descriptive only; "
+              "not fault detection.")
+    else:
+        print("data_origin: adxl355 (real measurement), CORRECTED with "
+              f"{calibration.label}. Descriptive only; not fault detection.")
+        print(f"Correction (raw - offset) / gain: {calibration.describe()}. "
+              "Mean g shown raw | corrected; mount check uses raw.")
     print("Line levels: RMS within +/-0.5 Hz of the line, in mg. Broadband: RMS 10-1000 Hz, mg.\n")
     names = [line.name for line in EXHAUST_LINES] + ["10-1000 Hz"]
     for c in caps:
@@ -97,8 +123,11 @@ def main(argv=None) -> int:
                   f"{','.join(map(str, c['harmonics']))}; spread {c['spread'] * 1e3:.0f} mHz)")
         else:
             sp = f"measured at the plate's median speed {plate_speed:.3f} Hz"
+        mean = " ".join(f"{v:+.4f}" for v in c["mean_g_raw"])
+        if calibration is not None:
+            mean += " | " + " ".join(f"{v:+.4f}" for v in c["mean_g"])
         print(f"[block {c['block']}] {c['name']}: {sp}; kurtosis z {c['kurt']:.1f}; "
-              f"mean g {' '.join(f'{v:+.4f}' for v in c['mean_g'])}{q}")
+              f"mean g {mean}{q}")
         for n in names:
             v = c["m"][n]
             print(f"    {n:>11}: x {mg(v[0])}  y {mg(v[1])}  z {mg(v[2])}")
@@ -161,7 +190,7 @@ def main(argv=None) -> int:
                   + "; ".join(f"{n} z {max_over_min([r[2][n][2] for r in rows_all]):.2f}x"
                               for n in ("240+1x", "3x", "10-1000 Hz")))
 
-    means = [c["mean_g"] for c in plate]
+    means = [c["mean_g_raw"] for c in plate]
     drift = mount_drift_g(means)
     print(f"\nMount check over {len(means)} steady captures: max - min of mean g per axis "
           + " ".join(f"{a} {v:.4f}" for a, v in zip(AXES, np.ptp(np.asarray(means), axis=0)))
