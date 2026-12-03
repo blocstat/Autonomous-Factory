@@ -1,6 +1,6 @@
 # V1b repeat flip test: is the calibration stable? (pre-registered)
 
-**Status:** written 2 December 2026, about 9:50 PM Toronto, before any capture of this session. **Waiting for Rami's approval of the rule below.** Nothing here changes after the first capture.
+**Status:** written 2 December 2026, about 9:50 PM Toronto, before any capture of this session. **Rami approved the rule at 9:53 PM Toronto on 2 December 2026 ("Limit ok"), before the first capture.** Nothing here changes after the first capture.
 
 **Question:** do the gains measured on 30 November (`calibration/adxl355_2026-11-30.json`, PR #21, applied in software by PR #22) hold on another day, after the sensor is placed in the box again? If they do, the calibration is locked. If they don't, it stays provisional.
 
