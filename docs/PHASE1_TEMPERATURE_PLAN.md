@@ -127,11 +127,11 @@ python python/scripts/rtd_report.py data/measured/adxl355/raw/<fichier>.csv
 
 ## 6. Et la visite 2 du ventilateur d'extraction ?
 
-**[Reco] Garder la visite 2 telle que la visite 1, vibration seulement.**
-- Le moteur est derrière la grille, et la règle du site est de ne jamais toucher le moteur ni la grille. On ne peut donc pas mesurer la température du moteur, qui est la mesure utile.
-- Sur la plaque, la température serait surtout celle de la pièce. Elle n'apporterait presque rien.
-- Une visite 2 identique à la visite 1 garde la comparaison propre, ce qui est le but de la visite.
-- Si Rami le veut, après la réussite de T0–T5, la sonde peut être collée au ruban sur la plaque, à quelques cm de l'aimant, **comme contexte seulement**, sans règle de verdict.
+**Décision de Rami (4 déc. 2026) : la PT100 accompagne la visite 2, en lecture descriptive seulement, si les tests de banc réussissent.** Cette décision remplace la recommandation du 3 déc. (« visite 2 en vibration seulement »).
+- **Condition :** T0 à T5 réussis, surtout T5 (vibration intacte avec la température qui tourne). Si T5 échoue, la visite 2 se fait en vibration seulement, avec le firmware de la visite 1.
+- **Placement :** sonde collée au ruban sur la plaque d'acier, à quelques cm de l'aimant. Jamais sur le moteur ni sur la grille, ni près de l'ouverture de la grille. Câble de sonde attaché comme le ruban, loin des pales.
+- **Ce que la lecture dit :** la température de la plaque, surtout celle de la pièce. C'est du contexte, sans règle de verdict. Elle ne change pas la règle de comparaison vibratoire de la visite 2.
+- Le moteur reste hors de portée (règle du site), donc ce n'est pas une mesure de la température du moteur.
 
 La température prend son sens sur un moteur dont le carter est accessible sans danger, par exemple sur un banc d'essai chez LM 1947 ou Meunier. C'est là qu'elle complète la vibration, et c'est ce que l'entretien Meunier suggère de vérifier.
 
