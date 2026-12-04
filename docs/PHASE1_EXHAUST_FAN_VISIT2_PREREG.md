@@ -1,6 +1,6 @@
 # Wall exhaust fan, visit 2: does it look the same as visit 1? (pre-registered)
 
-**Status:** draft written on 3 December 2026, before any visit-2 capture. **Waiting for Rami's approval.** Rami can change anything here until the first visit-2 capture; after it, nothing changes.
+**Status:** draft written on 3 December 2026, before any visit-2 capture. Revised on 4 December at Rami's request ("change something first", 3 Dec): plate temperature added as a reported measurement (section below); the vibration rule is unchanged. **Waiting for Rami's approval.** Rami can change anything here until the first visit-2 capture; after it, nothing changes.
 
 **Question.** A week after visit 1 (29 Nov), does the fan, seen through this sensor on its magnet mount, look the same within what taking the magnet off and putting it back explains?
 
@@ -15,7 +15,8 @@
 ## What has changed since visit 1
 
 - **Calibration** is now locked (PR #24). It does not matter here: the rule compares ratios between two visits of the same sensor, so the gain cancels. Everything stays **raw**, as in the visit-1 results.
-- **Stuck or full-scale check** (PR #25, waiting for Rami's merge). When it is merged, the script also leaves out a capture whose values are stuck or at full scale, which the data-path counters miss. Merge PR #25 before the analysis.
+- **Stuck or full-scale check** (PR #25, merged 4 Dec). The script also leaves out a capture whose values are stuck or at full scale, which the data-path counters miss.
+- **Firmware.** Visit 2 may run the PT100 temperature firmware from PR #27 instead of the visit-1 firmware, but only if bench test T5 passes first. See "Plate temperature" below.
 
 ## Safety (same as visit 1, not optional)
 
@@ -37,6 +38,30 @@ All of the safety rules in `docs/PHASE1_EXHAUST_FAN_PLAN.md` apply. In short:
   - If it is gone, place the magnet from the visit-1 photo (`exhaust-fan/sensor_on_magnet.jpg`), with the axis arrows the same way round, and redraw the outline.
   - The mean g check below shows whether the orientation matches.
 - **Time of day.** Aim for about the same evening hour as visit 1 (18:15–19:30 Toronto). This is a suggestion that keeps building load more alike, not a requirement.
+
+## Plate temperature (reported only, if T5 passes)
+
+**What.** A PT100 probe (MAX31865, PR #27) reads the steel plate's surface temperature once per second during every capture. It is **descriptive only**: there is no pass mark and no verdict, because visit 1 has no plate temperature to compare with. It gives context (is the plate warmer or colder than on later visits?) and is the first site run of the temperature chain. It is not motor temperature and says nothing about the fan's health.
+
+**Gate: T5 must pass first.** Temperature rides along on visit 2 only if bench test T5 of `docs/PHASE1_TEMPERATURE_PLAN.md` (PR #27) has passed on the bench, with the same board and wiring that go to the site:
+- a 10-minute capture with the temperature reading running;
+- 0 lost sets, 0 corrupt frames, 0 FIFO overruns, 0 SPI errors;
+- ODR 4,005–4,015 Hz;
+- noise x/y/z within ±20 % of the 23 Nov values (12–13 µg/√Hz x/y, 16–17 z).
+
+If T5 has not passed by the visit, or fails, visit 2 runs **vibration only, with the current (visit-1) firmware**, and everything else here stays the same.
+
+**Why T5 protects the comparison with visit 1.** Visit 2 is judged against visit 1's levels. The new firmware adds a second SPI bus and a read once per second inside the vibration task. If that ever delayed the ADXL355 reads, lost sets or shifted the sample rate, the levels would move for a reason that has nothing to do with the fan, and the verdict would be wrong. T5 shows on the bench, before the visit, that the vibration stream is the same with the temperature running: the same data path, the same sample rate and the same noise floor. The analysis uses each file's own measured ODR, as on visit 1.
+
+**Where the probe goes (safety).**
+- Taped flat to the grey steel plate, a few cm beside the magnet outline, with its sheath against bare metal under a strip of tape.
+- **Never** on the motor, the guard or the conduit, and never through or near the guard opening. The no-touch rules above still hold.
+- Its cable is taped flat to the plate and the wall like the ribbon, away from the guard, and not touching the magnet, the sensor board or the ribbon.
+- The MAX31865 board goes beside the ESP32 on the wall. All wiring is done and checked at home (T0–T5), with USB unplugged; nothing is rewired on site.
+- The probe goes on before block 0 and stays put through all the remounts. Remounting the magnet must not move the probe; if it does, write it down.
+- Let the probe settle for at least 5 minutes on the plate before block 0, and write down the time it went on.
+
+**Reported:** per capture, the mean, min and max plate temperature and any faulted readings (`temp_c=nan` is a fault, never filled in). A capture whose temperature reading faulted still counts for the vibration rule if its vibration data path is clean.
 
 ## Captures
 
@@ -82,7 +107,7 @@ The code is `python/af_signal/visit_compare.py`. Its docstring holds the same ru
 **Which captures count.**
 - Plate captures are `steady`, `steady-long` and `remount`. Others, such as `wall-ref`, are left out.
 - A capture is also left out if:
-  - its data path is not clean, or `sensor values` FAILs (once PR #25 is merged);
+  - its data path is not clean, or `sensor values` FAILs (PR #25);
   - no fan speed is found;
   - its mean g is more than 0.05 g from visit 1's median on any axis. That 0.05 g is the same limit as the mount check.
 
@@ -135,11 +160,12 @@ These visit-1 values are medians of seatings. They differ slightly from the publ
 - the four judged measures on x and y;
 - visit 2's own seating spreads, which say whether the remount spread repeats;
 - board temperature (visit 1 read 18.6–19.4 °C) and the notes from the site;
+- plate temperature from the PT100, if it rode along (see above).
 - absolute levels in corrected g, with `exhaust_baseline.py --calibrated`.
 
 ## Analysis (after all captures)
 
-Use `main` with PR #25 merged. Put the visit-2 date in place of `20261206` if the visit falls on another day.
+Use `main` (it has PR #25, and PR #27 if the temperature rode along). Put the visit-2 date in place of `20261206` if the visit falls on another day.
 
 ```bash
 git checkout main && git pull
@@ -148,17 +174,20 @@ R=data/measured/adxl355/raw
 python python/scripts/exhaust_visit_compare.py --ref $R/20261129-*_exhaust-plate_*.csv* --new $R/20261206-*_exhaust-plate_*.csv*
 echo "exit code $?"
 python python/scripts/exhaust_baseline.py $R/20261206-*_exhaust-plate_*.csv*
+# only if the PT100 rode along: plate temperature per capture
+for f in $R/20261206-*_exhaust-plate_*.csv; do python python/scripts/rtd_report.py "$f"; done
 ```
 
 - **The first command** prints the seatings, any left-out captures with the reason, the judged ratios and the verdict.
 - **Exit codes:** 0 = WITHIN, 2 = CHANGED, 3 = NO VERDICT.
 - **The second command** is the descriptive visit-2 report, in the same form as visit 1.
-- **What to send back:** paste both outputs and the site notes. The results note will quote them, and nothing in it will be estimated.
+- **The loop** prints each capture's plate temperature (mean, min, max, faults). It has no pass mark here.
+- **What to send back:** paste the outputs and the site notes. The results note will quote them, and nothing in it will be estimated.
 
 ## Acceptance tests (before the visit)
 
 ```bash
-cd python && python -m pytest -q                              # 204 passed on main (187 + 17 new); 213 with PR #25
+cd python && python -m pytest -q                              # 213 passed on main with this PR (196 + 17 new)
 python -m pytest tests/test_visit_compare.py -q                # 17 passed
 cd .. && R=data/measured/adxl355/raw
 python python/scripts/exhaust_visit_compare.py --ref $R/20261129-*_exhaust-plate_*.csv* --new $R/20261129-*_exhaust-plate_*.csv*
