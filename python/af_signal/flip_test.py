@@ -51,6 +51,7 @@ DATA_PATH_CHECKS = (
     "FIFO overruns",
     "dropped FIFO words",
     "SPI errors",
+    "sensor values",
 )
 
 POSITIONS = tuple(f"flip-{axis}{sense}" for axis in AXES for sense in ("up", "down"))
@@ -224,7 +225,8 @@ def block_steadiness_mg(capture: LoadedCapture) -> np.ndarray:
 
 
 def data_path_result(capture: LoadedCapture) -> tuple[str, str]:
-    """PASS only when the five data-path counters from ``checks()`` are all zero.
+    """PASS only when the five data-path counters from ``checks()`` are all zero
+    and no axis is stuck or at full scale (``sensor values``).
 
     Reuses ``summarize()`` and ``checks()``. A capture too short to summarize
     raises ``ValueError`` (bad input, not a sensor fail).
