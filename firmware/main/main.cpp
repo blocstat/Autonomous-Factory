@@ -1,10 +1,15 @@
 // Phase 1, step 3: stream every ADXL355 sample to the host over USB.
+// Temperature step: also read a PT100 through a MAX31865 once per second.
 //
 // What it does: checks the ADXL355 ID, then reads the sensor's FIFO every
 // millisecond at the reset settings (4000 Hz output rate, 1000 Hz low-pass,
 // +/-2 g) and sends every x/y/z set to the host in CRC-checked binary frames
 // (format in stream_frame.hpp) on UART0, the USB-to-UART port, at 921600 baud.
 // Once per second it also sends a text status line.
+// If a MAX31865 answers on its own SPI bus (SPI3), the same task also
+// reads the PT100 once per second, without ever waiting for a conversion,
+// and sends an AF,rtd text line. The binary frames are unchanged. Without
+// a MAX31865 the vibration stream runs exactly as before.
 // What it does not do: store data, use Wi-Fi, or drive any output. Power the
 // board from USB only.
 //
@@ -17,12 +22,14 @@
 #include <cstring>
 
 #include "adxl355.hpp"
+#include "driver/gpio.h"
 #include "driver/spi_master.h"
 #include "driver/uart.h"
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "max31865.hpp"
 #include "stream_frame.hpp"
 
 // The FIFO holds 8 ms of data at 4000 Hz and the stream task reads it once
@@ -46,6 +53,17 @@ constexpr int PIN_MISO = 13;  // J1 pin 19 -> P1 pin 3 (MISO)
 // then takes about 0.3 ms.
 constexpr int SPI_CLOCK_HZ = 8 * 1000 * 1000;
 
+// MAX31865 (Adafruit 3328) on its own bus, SPI3 through the GPIO matrix,
+// header J1 pins 5-8. The ADXL355 bus above is left as it was validated.
+// CS is on GPIO15, not GPIO4: the bring-up guide offers GPIO4 (J1 pin 4)
+// for the ADXL355's optional DRDY wire, and the two must never share a pin.
+// GPIO15 is free on the DevKitC-1 (no 32 kHz crystal fitted).
+constexpr int RTD_PIN_CS = 15;   // J1 pin 8 -> MAX31865 CS
+constexpr int RTD_PIN_SCLK = 5;  // J1 pin 5 -> CLK
+constexpr int RTD_PIN_MOSI = 6;  // J1 pin 6 -> SDI
+constexpr int RTD_PIN_MISO = 7;  // J1 pin 7 <- SDO
+constexpr int RTD_SPI_CLOCK_HZ = 1 * 1000 * 1000;  // data sheet max 5 MHz
+
 constexpr uart_port_t STREAM_UART = UART_NUM_0;
 constexpr uint32_t STREAM_BAUD = 921600;  // ~92 kB/s; the stream needs ~40 kB/s
 constexpr int STREAM_UART_TX_BUFFER = 16 * 1024;
@@ -53,6 +71,8 @@ constexpr size_t SETS_PER_FRAME = 16;  // one frame about every 4 ms
 constexpr int64_t STATUS_PERIOD_US = 1000 * 1000;
 
 adxl355::Device sensor;
+max31865::Device rtd;
+bool rtd_ready = false;
 
 void send(const void *data, size_t length) {
     uart_write_bytes(STREAM_UART, data, length);
@@ -77,6 +97,46 @@ bool check_ids() {
     return err == ESP_OK && ids.ok();
 }
 
+// Sets up SPI3 and the MAX31865, and reports the register read-back
+// (bench test T0). A failure only disables temperature; the vibration
+// stream starts either way.
+void setup_rtd() {
+    spi_bus_config_t bus = {};
+    bus.mosi_io_num = RTD_PIN_MOSI;
+    bus.miso_io_num = RTD_PIN_MISO;
+    bus.sclk_io_num = RTD_PIN_SCLK;
+    bus.quadwp_io_num = -1;
+    bus.quadhd_io_num = -1;
+    bus.max_transfer_sz = 16;
+    char line[160];
+    esp_err_t err = spi_bus_initialize(SPI3_HOST, &bus, SPI_DMA_DISABLED);
+    // With nothing wired, MISO would float; pulled down it reads 0x00 and
+    // the read-back check fails cleanly.
+    gpio_set_pull_mode(static_cast<gpio_num_t>(RTD_PIN_MISO), GPIO_PULLDOWN_ONLY);
+    if (err == ESP_OK) {
+        err = rtd.attach(SPI3_HOST, RTD_PIN_CS, RTD_SPI_CLOCK_HZ);
+    }
+    uint8_t config = 0;
+    bool ok = false;
+    if (err == ESP_OK) {
+        err = rtd.configure(config, ok);
+    }
+    if (err != ESP_OK) {
+        std::snprintf(line, sizeof(line), "AF,rtd_id,result=FAIL,reason=spi_error\n");
+    } else {
+        std::snprintf(line, sizeof(line),
+                      "AF,rtd_id,config=0x%02X,expected=0x%02X,r_ref_ohm=%.1f,wires=3,"
+                      "filter_hz=60,mode=one_shot_1hz,result=%s\n",
+                      config, max31865::BASE_CONFIG, max31865::R_REF_OHM, ok ? "PASS" : "FAIL");
+    }
+    send_text(line);
+    rtd_ready = err == ESP_OK && ok;
+    if (!rtd_ready) {
+        send_text("AF,hint,no MAX31865 answer on SPI3 (GPIO5-7, 15); temperature disabled, "
+                  "vibration stream unaffected\n");
+    }
+}
+
 void stream_task(void *) {
     static uint8_t fifo[3 * adxl355::FIFO_WORDS];
     static uint8_t sets[stream::SET_SIZE * (stream::MAX_SETS_PER_FRAME + adxl355::FIFO_WORDS / 3)];
@@ -92,8 +152,15 @@ void stream_task(void *) {
     uint32_t last_dropped = 0;
     int64_t next_status_us = esp_timer_get_time() + STATUS_PERIOD_US;
 
+    max31865::OneShotScheduler rtd_schedule;
+    uint32_t rtd_spi_errors = 0;
+    uint32_t rtd_readings = 0;
+
     sensor.start_measurement();
     const int64_t start_us = esp_timer_get_time();
+    // First cycle half a second in, so it never shares a loop with the
+    // once-per-second status line.
+    rtd_schedule.start(start_us + 500 * 1000);
     {
         char line[160];
         std::snprintf(line, sizeof(line),
@@ -144,6 +211,45 @@ void stream_task(void *) {
         }
 
         const int64_t now_us = esp_timer_get_time();
+        if (rtd_ready) {
+            // Each action is one short SPI3 transfer (under 0.1 ms at
+            // 1 MHz); the 52-55 ms conversion runs while we keep reading
+            // the ADXL355 FIFO.
+            using Action = max31865::OneShotScheduler::Action;
+            const Action action = rtd_schedule.step(now_us);
+            if (action == Action::BiasOn) {
+                if (rtd.write(max31865::reg::CONFIG, max31865::CONFIG_BIAS_ON) != ESP_OK) {
+                    ++rtd_spi_errors;
+                }
+            } else if (action == Action::StartConversion) {
+                if (rtd.write(max31865::reg::CONFIG, max31865::CONFIG_START) != ESP_OK) {
+                    ++rtd_spi_errors;
+                }
+            } else if (action == Action::ReadResult) {
+                uint8_t msb = 0, lsb = 0, fault_status = 0;
+                const esp_err_t err = rtd.read_result(msb, lsb, fault_status);
+                if (err != ESP_OK) {
+                    ++rtd_spi_errors;
+                }
+                const max31865::Reading r = max31865::make_reading(msb, lsb, fault_status);
+                const bool any_fault = r.fault != 0 || r.fault_bit;
+                // Bias off; also clear the fault latch so the next reading
+                // shows whether the fault is still there.
+                if (rtd.write(max31865::reg::CONFIG, any_fault ? max31865::CONFIG_CLEAR_FAULT
+                                                               : max31865::CONFIG_IDLE) != ESP_OK) {
+                    ++rtd_spi_errors;
+                }
+                ++rtd_readings;
+                char line[192];
+                std::snprintf(line, sizeof(line),
+                              "AF,rtd,uptime_us=%" PRId64 ",n=%" PRIu32 ",code=%u,ohms=%.3f,"
+                              "temp_c=%.3f,fault=0x%02X,fault_bit=%d,spi_errors=%" PRIu32 "\n",
+                              now_us - start_us, rtd_readings, static_cast<unsigned>(r.code),
+                              r.ohms, r.temp_c, r.fault, r.fault_bit ? 1 : 0,
+                              rtd_spi_errors);
+                send_text(line);
+            }
+        }
         if (now_us >= next_status_us) {
             next_status_us += STATUS_PERIOD_US;
             uint16_t temp_raw = 0;
@@ -191,6 +297,7 @@ extern "C" void app_main(void) {
         send_text("AF,hint,check 3V3 GND MISO CS wiring; retrying in 2 s\n");
         vTaskDelay(pdMS_TO_TICKS(2000));
     }
+    setup_rtd();
 
     // Core 1, above normal priority: the FIFO holds 8 ms of data at 4000 Hz.
     xTaskCreatePinnedToCore(stream_task, "stream", 8192, nullptr, 10, nullptr, 1);

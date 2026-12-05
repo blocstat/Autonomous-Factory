@@ -87,7 +87,9 @@ def record(ser, seconds: float) -> tuple[Capture, StreamParser]:
             last_data_at = now
         for event in parser.feed(chunk):
             if isinstance(event, str):
-                if not event.startswith("AF,status,"):
+                # Status and temperature lines arrive every second; they are
+                # saved in the file, not printed.
+                if not event.startswith(("AF,status,", "AF,rtd,")):
                     print(event)
             elif first_frame_at is None:
                 first_frame_at = now
