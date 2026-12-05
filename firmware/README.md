@@ -8,7 +8,7 @@ It does not store data, join a network, or drive outputs. Power the board from U
 - `main/stream_frame.hpp`: frame format, CRC-16 and FIFO word parser. No ESP-IDF headers, so it is tested on the host. The Python reader `python/af_signal/adxl355_stream.py` must stay in step with it.
 - `main/max31865_logic.hpp`: MAX31865 + PT100 logic (configuration bytes, code to ohms to degC with Callendar-Van Dusen, fault decoding, the non-blocking 1-shot scheduler). No ESP-IDF headers; tested on the host. Its Python twin is `python/af_signal/rtd.py`.
 - `main/max31865.hpp`, `main/max31865.cpp`: MAX31865 SPI driver (mode 1, 1 MHz) on its own bus, SPI3.
-- `main/main.cpp`: pins (ADXL355 on SPI2: GPIO10 CS, 11 MOSI, 12 SCLK, 13 MISO; MAX31865 on SPI3: GPIO4 CS, 5 CLK, 6 SDI, 7 SDO), ID checks, streaming task. The task also reads the PT100 once per second and sends an `AF,rtd` line; without a MAX31865 it reports `AF,rtd_id,...,result=FAIL` and streams vibration as before. Text lines meant for scripts start with `AF,`. Temperature plan and bench tests: `docs/PHASE1_TEMPERATURE_PLAN.md`.
+- `main/main.cpp`: pins (ADXL355 on SPI2: GPIO10 CS, 11 MOSI, 12 SCLK, 13 MISO; MAX31865 on SPI3: GPIO15 CS, 5 CLK, 6 SDI, 7 SDO), ID checks, streaming task. The task also reads the PT100 once per second and sends an `AF,rtd` line; without a MAX31865 it reports `AF,rtd_id,...,result=FAIL` and streams vibration as before. Text lines meant for scripts start with `AF,`. Temperature plan and bench tests: `docs/PHASE1_TEMPERATURE_PLAN.md`.
 - `test/host/`: known-answer tests that build with any C++17 compiler (commands at the top of each file).
 
 ## Build

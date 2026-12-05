@@ -53,12 +53,12 @@ Pourquoi one-shot plutôt que conversion continue : en continu, le courant de me
 
 | Carte MAX31865 | ESP32-S3 | Broche J1 |
 |---|---|---|
-| Vin | 3V3 | 1 ou 2 (celle que l'ADXL355 n'utilise pas) |
-| GND | GND | 22 (ou G sur J3) |
+| Vin | 3V3 | 2 (l'ADXL355 utilise la 1) |
+| GND | GND | J3 broche 1, marquée G (l'ADXL355 utilise J1 22) |
 | CLK | GPIO 5 | 5 |
 | SDI | GPIO 6 | 6 |
 | SDO | GPIO 7 | 7 |
-| CS | GPIO 4 | 4 |
+| CS | GPIO 15 | 8 (pas GPIO 4 : réservé au fil DRDY optionnel de l'ADXL355) |
 | RDY | non branché | — |
 
 Fils courts (moins de 15 cm). Avec Vin = 3,3 V, toute la logique est en 3,3 V.

@@ -54,8 +54,11 @@ constexpr int PIN_MISO = 13;  // J1 pin 19 -> P1 pin 3 (MISO)
 constexpr int SPI_CLOCK_HZ = 8 * 1000 * 1000;
 
 // MAX31865 (Adafruit 3328) on its own bus, SPI3 through the GPIO matrix,
-// header J1 pins 4-7. The ADXL355 bus above is left as it was validated.
-constexpr int RTD_PIN_CS = 4;    // J1 pin 4 -> MAX31865 CS
+// header J1 pins 5-8. The ADXL355 bus above is left as it was validated.
+// CS is on GPIO15, not GPIO4: the bring-up guide offers GPIO4 (J1 pin 4)
+// for the ADXL355's optional DRDY wire, and the two must never share a pin.
+// GPIO15 is free on the DevKitC-1 (no 32 kHz crystal fitted).
+constexpr int RTD_PIN_CS = 15;   // J1 pin 8 -> MAX31865 CS
 constexpr int RTD_PIN_SCLK = 5;  // J1 pin 5 -> CLK
 constexpr int RTD_PIN_MOSI = 6;  // J1 pin 6 -> SDI
 constexpr int RTD_PIN_MISO = 7;  // J1 pin 7 <- SDO
@@ -129,7 +132,7 @@ void setup_rtd() {
     send_text(line);
     rtd_ready = err == ESP_OK && ok;
     if (!rtd_ready) {
-        send_text("AF,hint,no MAX31865 answer on SPI3 (GPIO4-7); temperature disabled, "
+        send_text("AF,hint,no MAX31865 answer on SPI3 (GPIO5-7, 15); temperature disabled, "
                   "vibration stream unaffected\n");
     }
 }
