@@ -1,6 +1,6 @@
 # Wall exhaust fan, visit 2: does it look the same as visit 1? (pre-registered)
 
-**Status:** draft written on 3 December 2026, before any visit-2 capture. Revised on 4 December at Rami's request ("change something first", 3 Dec): plate temperature added as a reported measurement (section below); the vibration rule is unchanged. **Waiting for Rami's approval.** Rami can change anything here until the first visit-2 capture; after it, nothing changes.
+**Status:** draft written on 3 December 2026, before any visit-2 capture. Revised on 4 December at Rami's request ("change something first", 3 Dec): plate temperature added as a reported measurement (section below); the vibration rule is unchanged. **Rami approved the rule as updated at 11:14 PM Toronto on 7 December 2026 ("LIMIT OK"), before any visit-2 capture.** Nothing here changes after the first visit-2 capture.
 
 **Question.** A week after visit 1 (29 Nov), does the fan, seen through this sensor on its magnet mount, look the same within what taking the magnet off and putting it back explains?
 
