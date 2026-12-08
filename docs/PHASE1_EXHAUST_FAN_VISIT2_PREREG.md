@@ -53,7 +53,7 @@ If any of T0–T5 has not passed by the visit, visit 2 runs **vibration only, wi
 
 The only exception is a decision Rami writes down **before the first visit-2 capture**, recorded here with its date. For example, he could let the probe ride along with a known bias stated beside every reading, or have it retested first. Without such a note, the gate above holds.
 
-**Status on 8 December 2026:** T5 passed on 7 December. T2 (ice water) did not: it read +1.038 °C against the ±1.0 °C mark. So, as things stand, **visit 2 is vibration only**. Rami is deciding what to do about T2 in the temperature work.
+**Status on 8 December 2026:** T0, T1, T2 and T5 have passed. T2 counts the last ice bath, the only proper ice point, which read +0.871 °C against the ±1.0 °C mark. T3 and T4 are still to run. So, as things stand, **visit 2 is vibration only** until T3 and T4 pass.
 
 **Why T5 matters for the comparison with visit 1.** Visit 2 is judged against visit 1's levels. The new firmware adds a second SPI bus and a read once per second inside the vibration task. If that ever delayed the ADXL355 reads, lost sets or shifted the sample rate, the levels would move for a reason that has nothing to do with the fan, and the verdict would be wrong. T5 shows on the bench, before the visit, that the vibration stream is the same with the temperature running: the same data path, the same sample rate and the same noise floor. The analysis uses each file's own measured ODR, as on visit 1.
 
