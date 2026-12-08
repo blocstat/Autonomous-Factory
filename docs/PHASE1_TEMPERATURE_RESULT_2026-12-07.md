@@ -1,8 +1,8 @@
-# PT100 + MAX31865 : tests de banc du 7 décembre 2026 (T0, T1, T2, T3, T5)
+# PT100 + MAX31865 : tests de banc du 7 décembre 2026 (T0 à T5)
 
 **Résumé.** Avec les seuils fixés avant la mesure (`docs/PHASE1_TEMPERATURE_PLAN.md`, section 5) :
 **T0 réussi, T1 réussi, T5 réussi, T2 réussi sur r5, seul bain conforme au plan (glace pilée tassée)** (+0,871 °C, seuil ±1,0 °C).
-T3 fait (descriptif, sans seuil). T4 reste à faire. Aucun test ne touche une machine ; rien ici ne parle de détection de panne.
+T3 fait (descriptif, sans seuil). **T4 réussi** (fil retiré : 21 lectures sur 21 en faute ; fil remis : 0 faute). Aucun test ne touche une machine ; rien ici ne parle de détection de panne.
 
 Les chiffres viennent des sorties console de `capture_adxl355.py` et `rtd_report.py`, lancés sur le Mac de Rami le 7 déc. (heure de Toronto). Rien n'est simulé. Les notes sur le bain de glace sont celles de Rami (message du 7 déc., 22 h 56).
 
@@ -88,6 +88,33 @@ Lectures (n = numéro de lecture, une par seconde) autour du saut : 37 : 1,294 �
 
 **Déviation.** La sonde est partie du bain de glace et non de l'air de la pièce, pour donner un saut plus net. Test descriptif seulement, sans critère de réussite.
 
+## T4 : faute — RÉUSSI
+
+Le 3ᵉ fil de la sonde n'a été retiré puis remis qu'avec **l'USB débranché** ; l'USB a été rebranché avant chaque capture. Personne n'a touché au bornier sous tension.
+
+**A. Fil retiré** (`20261207-2307_adxl355_rtd-wire-out_desk-flat_r1.csv`, 20 s, `rtd_report.py --test fault`) :
+
+| Mesure | Valeur |
+| --- | --- |
+| Lectures | 21 en 20 s, **21 en faute**, 0 erreur SPI MAX31865 |
+| Code de faute | `fault=0x80`, `fault_bit=1` sur les 21 lectures |
+| Température | `temp_c=nan` sur les 21 lectures |
+| Brut | `code=32767` (pleine échelle), `ohms=429.987` sur les 21 lectures |
+| Verdict du script | `PASS every reading faulted 21 of 21; fault codes 0x80`, `PASS temperature is NaN on every fault`, `RESULT: PASS` |
+
+**B. Fil remis** (`20261207-2309_adxl355_rtd-wire-back_desk-flat_r1.csv`, 20 s, `rtd_report.py` sans `--test`) :
+
+| Mesure | Valeur |
+| --- | --- |
+| Lectures | 21 en 20 s, **0 en faute** (`fault=0x00` partout), 0 erreur SPI MAX31865 |
+| Température | moyenne 19,425 °C, min 19,076, max 19,785 |
+
+Dans les deux captures : T0 relu (`config=0x10`), flux vibratoire `OVERALL: PASS`, 0 erreur CRC, ODR 4 009,3 et 4 009,4 Hz.
+
+**Lecture [Interprétation, pas une mesure] :**
+- Fil retiré : l'ADC à pleine échelle (résistance lue = Rref, 430 Ω) correspond à un circuit de sonde ouvert. Le bit 0x80 est, d'après la fiche technique du MAX31865, le seuil haut RTD : le drapeau attendu pour une sonde ouverte.
+- Fil remis : la lecture monte régulièrement de 19,08 à 19,79 °C en 20 s ; elle n'était pas stabilisée (sonde sortie de l'eau tiède de T3 puis manipulée). Elle est proche de la pièce (T1 : 18,6 °C), ce qui suffit pour ce test.
+
 ## Fichiers
 
 Dans `data/measured/adxl355/raw/` sur le Mac (non ajoutés au dépôt avec ce document : 30–60 Mo chacun) :
@@ -96,10 +123,10 @@ Dans `data/measured/adxl355/raw/` sur le Mac (non ajoutés au dépôt avec ce do
 - `20261207-2203_adxl355_rtd-ice_desk-flat_r1.csv` (non valide)
 - `20261207-2208_adxl355_rtd-ice_desk-flat_r2.csv`, `…2220…_r3.csv`, `…2232…_r4.csv`, `…2244…_r5.csv` (T2)
 - `20261207-2300_adxl355_rtd-warm_desk-flat_r1.csv` (T3)
+- `20261207-2307_adxl355_rtd-wire-out_desk-flat_r1.csv`, `20261207-2309_adxl355_rtd-wire-back_desk-flat_r1.csv` (T4)
 
 Graphiques correspondants (`*_noise.png`, `*_rtd.png`) dans `data/measured/adxl355/out/`.
 
 ## Reste à faire
 
-- T4 (fil retiré, puis remis, USB débranché à chaque manipulation).
-- Une fois T0–T5 réussis : mettre à jour `DECISIONS.md` (« PT100 reportée » → « PT100 ajoutée au banc »), comme prévu dans le plan, section 7.
+- T0–T5 sont faits. Après accord de Rami : mettre à jour `DECISIONS.md` (« PT100 reportée » → « PT100 ajoutée au banc »), comme prévu dans le plan, section 7.
