@@ -57,6 +57,7 @@ All numbers are real measurements: ADXL355, raw (uncalibrated), as in the rule. 
 - **240+1× on the other axes.** x 0.68×, y 0.36×. The drop shows on all three axes.
 - **The line did not move in frequency.** Checked after the verdict, on one capture per visit (steady r4): the z peak sat at 268.65 Hz on 29 Nov and 268.64 Hz on 8 Dec. RMS over 255–280 Hz on z fell from 226.6 to 77.7 mg. So the drop is a real fall in level, not the ±0.5 Hz window missing a shifted peak.
 - **Plate temperature (PT100).** 15.03–15.07 °C across all 11 captures, 31 readings per capture, 0 faults, 0 SPI errors. The probe offset of about −0.87 °C (T2, PR #28) is not applied. Visit 1 has no plate temperature. The ADXL355's own reading was 18.1 °C, against 18.6–19.4 °C on visit 1 (uncalibrated, board temperature).
+- **Site note (Rami, 8 Dec 8:44 AM).** The fan is in an underground parking garage. Outside, it was about **−2 °C** this morning, against about **10 °C** at visit 1. These are Rami's figures, not measured by the rig.
 - **Re-taped probe.** After the setup check, the probe tip was taped flat (7:53 AM) and given 5 minutes before block 0. The reading moved only from 15.03 to 15.04 °C.
 
 ## What could explain it (unknown; nothing here is tested)
@@ -70,7 +71,7 @@ These are candidates to check, not findings.
 2. **Possible causes of a change in the motor's magnetic forces.**
    - The supply voltage at that hour.
    - The building's electrical load (morning against evening).
-   - Motor or air temperature: the corridor was about 15 °C on the plate this morning.
+   - Motor or air temperature: about −2 °C outside this morning against about 10 °C at visit 1 (Rami's figures), and 15 °C on the plate. Colder, denser air also loads a fan a little more. This is the largest difference between the two visits that anyone noted, but nothing here links it to the drop.
    - None of these was measured on either visit.
 3. **New firmware (PR #27).** T5 showed the vibration data path and noise floor unchanged on the bench. A firmware effect that cuts one frequency band and leaves 1× and 3× alone is not expected, but it was not tested at 268 Hz.
 4. **A change in the fan itself.** The rule cannot tell this apart from 1–3.
@@ -78,7 +79,8 @@ These are candidates to check, not findings.
 ## What happens next (from the rule)
 
 - **Visit 3, with the same rule,** shows whether the change stays. Doing it in the evening, like visit 1, would test the time-of-day candidate. Writing down the time and the corridor temperature would help.
-- **Site notes for this visit** (weather, outdoor temperature, guard dust, anything changed near the fan) were not collected yet. Rami can add them here.
+- **Site notes.** Outdoor temperature is recorded above. Guard dust and changes near the fan were not noted.
+- **Visit 3.** Note the outdoor temperature and the time. A visit on a milder day, or in the evening, would help separate temperature from time of day. The two may not be separable from visits alone.
 - No change is made to the rule after the fact.
 
 ## Commands
