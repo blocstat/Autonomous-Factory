@@ -1,8 +1,8 @@
-# PT100 + MAX31865 : tests de banc du 7 décembre 2026 (T0, T1, T2, T5)
+# PT100 + MAX31865 : tests de banc du 7 décembre 2026 (T0, T1, T2, T3, T5)
 
 **Résumé.** Avec les seuils fixés avant la mesure (`docs/PHASE1_TEMPERATURE_PLAN.md`, section 5) :
 **T0 réussi, T1 réussi, T5 réussi, T2 réussi sur r5, seul bain conforme au plan (glace pilée tassée)** (+0,871 °C, seuil ±1,0 °C).
-T3 et T4 restent à faire. Aucun test ne touche une machine ; rien ici ne parle de détection de panne.
+T3 fait (descriptif, sans seuil). T4 reste à faire. Aucun test ne touche une machine ; rien ici ne parle de détection de panne.
 
 Les chiffres viennent des sorties console de `capture_adxl355.py` et `rtd_report.py`, lancés sur le Mac de Rami le 7 déc. (heure de Toronto). Rien n'est simulé. Les notes sur le bain de glace sont celles de Rami (message du 7 déc., 22 h 56).
 
@@ -69,6 +69,25 @@ Dans toutes les captures : 0 lecture en faute, 0 erreur SPI MAX31865, 0 erreur C
 - De r3 à r5, la sonde trempait aussi depuis plus longtemps : « meilleur bain » et « plus de temps » sont confondus.
 - Rien ne fixe le bain à 0,0 °C (pas de thermomètre de référence). La correction **−0,871 °C** est notée pour cette sonde, **non appliquée** dans le firmware ni dans le code Python. Ce n'est pas une calibration.
 
+## T3 : eau tiède — descriptif, sans seuil
+
+Fichier `20261207-2300_adxl355_rtd-warm_desk-flat_r1.csv`, capture de 180 s lancée à 23 h 00 au « go » de Rami ; sonde passée dans l'eau du robinet tiède environ 40 s plus tard.
+
+| Mesure | Valeur |
+| --- | --- |
+| Lectures | 181 en 180 s, 0 en faute, 0 erreur SPI MAX31865 |
+| Toute la capture | moyenne 33,712 °C, min 1,059, max 46,913 |
+| Sortie de `rtd_report.py --test warm` | `T3 warm: 1.09 -> 46.10 degC, 63 % reached 16 s after the change began (at 37 s)` |
+
+Lectures (n = numéro de lecture, une par seconde) autour du saut : 37 : 1,294 · 40 : 1,361 · 42 : 1,395 · 43 : 1,630 · 44 : 4,722 · 45 : 8,591 · 46 : 12,464 · 48 : 19,380 · 50 : 24,956 · 52 : 29,424 · 53 : 31,288 · 55 : 34,610 · 60 : 40,212 · 70 : 45,177 · 80 : 46,539 · 95 : 46,879 (max 46,913) · 180 : 45,994.
+
+**Lecture [Interprétation, pas une mesure] :**
+- Le script compte les 16 s à partir de 37 s, où la lecture commence à monter lentement (1,29 → 1,40 °C) : sonde sortie de la glace, à l'air. Le saut franc commence à la lecture 43–44. Le seuil de 63 % (≈ 29,4 °C) est atteint entre les lectures 52 et 53, soit **environ 9–10 s après l'entrée dans l'eau**. Avec une lecture par seconde, la résolution est d'environ 1 s.
+- Après le maximum (46,9 °C vers 95 s), la lecture redescend lentement jusqu'à 46,0 °C à 180 s : la sonde est restée dans l'eau, qui refroidissait. La redescente à l'air prévue par le plan n'est pas dans cette capture.
+- Le bruit vibratoire reste dans les seuils (`OVERALL: PASS`, 0 erreur CRC, ODR 4 009,2 Hz).
+
+**Déviation.** La sonde est partie du bain de glace et non de l'air de la pièce, pour donner un saut plus net. Test descriptif seulement, sans critère de réussite.
+
 ## Fichiers
 
 Dans `data/measured/adxl355/raw/` sur le Mac (non ajoutés au dépôt avec ce document : 30–60 Mo chacun) :
@@ -76,10 +95,11 @@ Dans `data/measured/adxl355/raw/` sur le Mac (non ajoutés au dépôt avec ce do
 - `20261207-2115_adxl355_rtd-room_desk-flat_r1.csv` (T0, T1, T5)
 - `20261207-2203_adxl355_rtd-ice_desk-flat_r1.csv` (non valide)
 - `20261207-2208_adxl355_rtd-ice_desk-flat_r2.csv`, `…2220…_r3.csv`, `…2232…_r4.csv`, `…2244…_r5.csv` (T2)
+- `20261207-2300_adxl355_rtd-warm_desk-flat_r1.csv` (T3)
 
 Graphiques correspondants (`*_noise.png`, `*_rtd.png`) dans `data/measured/adxl355/out/`.
 
 ## Reste à faire
 
-- T3 (eau tiède, temps à 63 %, sans seuil) et T4 (fil retiré, puis remis, USB débranché à chaque manipulation).
+- T4 (fil retiré, puis remis, USB débranché à chaque manipulation).
 - Une fois T0–T5 réussis : mettre à jour `DECISIONS.md` (« PT100 reportée » → « PT100 ajoutée au banc »), comme prévu dans le plan, section 7.
