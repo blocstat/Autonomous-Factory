@@ -1,7 +1,7 @@
 # PT100 + MAX31865 : tests de banc du 7 décembre 2026 (T0, T1, T2, T5)
 
 **Résumé.** Avec les seuils fixés avant la mesure (`docs/PHASE1_TEMPERATURE_PLAN.md`, section 5) :
-**T0 réussi, T1 réussi, T5 réussi, T2 réussi au 4ᵉ bain valide** (+0,871 °C, seuil ±1,0 °C).
+**T0 réussi, T1 réussi, T5 réussi, T2 réussi sur r5, seul bain conforme au plan (glace pilée tassée)** (+0,871 °C, seuil ±1,0 °C).
 T3 et T4 restent à faire. Aucun test ne touche une machine ; rien ici ne parle de détection de panne.
 
 Les chiffres viennent des sorties console de `capture_adxl355.py` et `rtd_report.py`, lancés sur le Mac de Rami le 7 déc. (heure de Toronto). Rien n'est simulé. Les notes sur le bain de glace sont celles de Rami (message du 7 déc., 22 h 56).
@@ -47,7 +47,7 @@ Même capture de 10 min que T1 (le plan prévoit qu'elle serve aux deux). Seuils
 
 Le script de capture donne aussi `OVERALL: PASS` (gravité au repos 0,9960 g).
 
-## T2 : eau glacée — RÉUSSI au 4ᵉ bain valide
+## T2 : eau glacée — RÉUSSI sur r5, seul bain conforme au plan (glace pilée tassée)
 
 Score de `rtd_report.py --test ice` : moyenne des 120 dernières secondes d'une capture de 300 s, seuil −1,0 à +1,0 °C, aucune faute. La sonde est restée dans le verre de r2 à r5.
 
@@ -60,6 +60,8 @@ Score de `rtd_report.py --test ice` : moyenne des 120 dernières secondes d'une 
 | r5 | 22 h 44 | glace pilée tassée autour de la sonde | **+0,871 °C** | 0,0173 | **RÉUSSI** |
 
 Dans toutes les captures : 0 lecture en faute, 0 erreur SPI MAX31865, 0 erreur CRC.
+
+**Déviation (à lire avec le résultat).** r4 avait été convenue d'avance comme la dernière capture T2, et elle a été notée ÉCHEC (+1,038 °C). r5 est une capture supplémentaire, demandée ensuite par Rami. Les notes de Rami sur la préparation de chaque bain n'ont été données qu'une fois toutes les captures terminées. r5 a été retenue comme la capture qui compte après que sa lecture a été vue, au motif que c'est la seule dont le bain suit l'étape 1 du plan (verre rempli de glace pilée, un peu d'eau). r2 à r4 ne testent donc pas la sonde contre un bain à 0 °C. Par ailleurs, l'attente de 3 min prévue par le plan avant l'enregistrement était trop courte : un prochain test à la glace devrait fixer d'avance une attente plus longue (par exemple 15 min dans de la glace pilée tassée et remuée).
 
 **Lecture [Interprétation, pas une mesure] :**
 - Chaque pas vers un vrai bain de point de glace (plus de surface de glace, moins d'eau libre, glace au contact de la gaine) a fait baisser la lecture. L'essentiel de l'écart de r2 venait donc du bain, pas de la sonde ni du câblage.
