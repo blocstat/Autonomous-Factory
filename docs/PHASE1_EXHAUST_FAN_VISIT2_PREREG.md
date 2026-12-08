@@ -16,7 +16,7 @@
 
 - **Calibration** is now locked (PR #24). It does not matter here: the rule compares ratios between two visits of the same sensor, so the gain cancels. Everything stays **raw**, as in the visit-1 results.
 - **Stuck or full-scale check** (PR #25, merged 4 Dec). The script also leaves out a capture whose values are stuck or at full scale, which the data-path counters miss.
-- **Firmware.** Visit 2 may run the PT100 temperature firmware from PR #27 instead of the visit-1 firmware, but only if bench test T5 passes first. See "Plate temperature" below.
+- **Firmware.** Visit 2 may run the PT100 temperature firmware from PR #27 instead of the visit-1 firmware, but only if bench tests T0–T5 all pass first (or Rami decides otherwise in writing before the first capture). See "Plate temperature" below.
 
 ## Safety (same as visit 1, not optional)
 
@@ -39,19 +39,23 @@ All of the safety rules in `docs/PHASE1_EXHAUST_FAN_PLAN.md` apply. In short:
   - The mean g check below shows whether the orientation matches.
 - **Time of day.** Aim for about the same evening hour as visit 1 (18:15–19:30 Toronto). This is a suggestion that keeps building load more alike, not a requirement.
 
-## Plate temperature (reported only, if T5 passes)
+## Plate temperature (reported only, if T0–T5 pass)
 
 **What.** A PT100 probe (MAX31865, PR #27) reads the steel plate's surface temperature once per second during every capture. It is **descriptive only**: there is no pass mark and no verdict, because visit 1 has no plate temperature to compare with. It gives context (is the plate warmer or colder than on later visits?) and is the first site run of the temperature chain. It is not motor temperature and says nothing about the fan's health.
 
-**Gate: T5 must pass first.** Temperature rides along on visit 2 only if bench test T5 of `docs/PHASE1_TEMPERATURE_PLAN.md` (PR #27) has passed on the bench, with the same board and wiring that go to the site:
-- a 10-minute capture with the temperature reading running;
+**Gate: bench tests T0–T5 must all pass first.** Temperature rides along on visit 2 only if every bench test T0–T5 of `docs/PHASE1_TEMPERATURE_PLAN.md` (PR #27) has passed, with the same board and wiring that go to the site. T0–T4 show the temperature reading is right; T5 shows the vibration stream is untouched:
+- T5 is a 10-minute capture with the temperature reading running;
 - 0 lost sets, 0 corrupt frames, 0 FIFO overruns, 0 SPI errors;
 - ODR 4,005–4,015 Hz;
 - noise x/y/z within ±20 % of the 23 Nov values (12–13 µg/√Hz x/y, 16–17 z).
 
-If T5 has not passed by the visit, or fails, visit 2 runs **vibration only, with the current (visit-1) firmware**, and everything else here stays the same.
+If any of T0–T5 has not passed by the visit, visit 2 runs **vibration only, with the current (visit-1) firmware**, and everything else here stays the same.
 
-**Why T5 protects the comparison with visit 1.** Visit 2 is judged against visit 1's levels. The new firmware adds a second SPI bus and a read once per second inside the vibration task. If that ever delayed the ADXL355 reads, lost sets or shifted the sample rate, the levels would move for a reason that has nothing to do with the fan, and the verdict would be wrong. T5 shows on the bench, before the visit, that the vibration stream is the same with the temperature running: the same data path, the same sample rate and the same noise floor. The analysis uses each file's own measured ODR, as on visit 1.
+The only exception is a decision Rami writes down **before the first visit-2 capture**, recorded here with its date. For example, he could let the probe ride along with a known bias stated beside every reading, or have it retested first. Without such a note, the gate above holds.
+
+**Status on 8 December 2026:** T5 passed on 7 December. T2 (ice water) did not: it read +1.038 °C against the ±1.0 °C mark. So, as things stand, **visit 2 is vibration only**. Rami is deciding what to do about T2 in the temperature work.
+
+**Why T5 matters for the comparison with visit 1.** Visit 2 is judged against visit 1's levels. The new firmware adds a second SPI bus and a read once per second inside the vibration task. If that ever delayed the ADXL355 reads, lost sets or shifted the sample rate, the levels would move for a reason that has nothing to do with the fan, and the verdict would be wrong. T5 shows on the bench, before the visit, that the vibration stream is the same with the temperature running: the same data path, the same sample rate and the same noise floor. The analysis uses each file's own measured ODR, as on visit 1.
 
 **Where the probe goes (safety).**
 - Taped flat to the grey steel plate, a few cm beside the magnet outline, with its sheath against bare metal under a strip of tape.
