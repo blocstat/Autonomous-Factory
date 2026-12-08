@@ -1,0 +1,83 @@
+# PT100 + MAX31865 : tests de banc du 7 décembre 2026 (T0, T1, T2, T5)
+
+**Résumé.** Avec les seuils fixés avant la mesure (`docs/PHASE1_TEMPERATURE_PLAN.md`, section 5) :
+**T0 réussi, T1 réussi, T5 réussi, T2 réussi au 4ᵉ bain valide** (+0,871 °C, seuil ±1,0 °C).
+T3 et T4 restent à faire. Aucun test ne touche une machine ; rien ici ne parle de détection de panne.
+
+Les chiffres viennent des sorties console de `capture_adxl355.py` et `rtd_report.py`, lancés sur le Mac de Rami le 7 déc. (heure de Toronto). Rien n'est simulé. Les notes sur le bain de glace sont celles de Rami (message du 7 déc., 22 h 56).
+
+## Mise en route et incident
+
+- Les captures `rtd-t0` du 5 déc. à 12 h 57 et 13 h 07 (r3) et du 7 déc. à 11 h 01 (r4) affichaient `AF,rtd_id,config=0x00,expected=0x10,...,result=FAIL` (pas de réponse du MAX31865). Rami a mesuré Vin–GND = 2,05 V, puis 3,3 V après correction. Ensuite, la capture de 11 h 20 (`rtd-t0` r5) affiche `config=0x10 ... result=PASS`.
+- La capture de 10 min en salle a échoué deux fois l'après-midi, avant toute mesure utile :
+  - 1ʳᵉ tentative : processus arrêté à la fin de la session Claude sur le Mac, aucun fichier.
+  - 2ᵉ tentative (vers 14 h 52) : aucune ligne `AF,id` / `AF,rtd_id` / `AF,stream` avant « Streaming », progression très lente (90 s de données en environ 80 min), erreurs CRC de 1 à 16. Une relance à 17 h 19 a montré les mêmes symptômes ; arrêtée à 15 s. Aucun fichier.
+  - Le reset logiciel du script (RTS) n'a pas suffi. Après un **reset à la main par Rami**, la capture de 21 h 15 démarre proprement, avec 0 erreur CRC. Cause non identifiée.
+
+## T0 : identification — RÉUSSI
+
+Chaque capture depuis le reset de 21 h 15 affiche `AF,rtd_id,config=0x10,expected=0x10,r_ref_ohm=430.0,wires=3,filter_hz=60,mode=one_shot_1hz,result=PASS`, et `rtd_report.py` confirme `T0 register read-back: PASS`.
+
+## T1 : pièce, 10 min — RÉUSSI
+
+Fichier `20261207-2115_adxl355_rtd-room_desk-flat_r1.csv`, sonde à l'air libre sur le bureau.
+
+| Mesure | Valeur |
+| --- | --- |
+| Lectures | 601 en 600 s, 0 en faute, 0 erreur SPI MAX31865 |
+| Toute la capture | moyenne 18,605 °C, min 18,536, max 18,738 |
+| 60 dernières s | moyenne 18,563 °C, écart-type **0,0170 °C** (seuil < 0,05) |
+| Calcul firmware vs ordinateur | écart ≤ 0,0004 °C |
+
+Valeur notée, sans seuil absolu (pas de thermomètre de référence). Le capteur interne de l'ADXL355, non calibré et placé ailleurs, indiquait 21,5 °C ; cet écart ne prouve rien.
+
+## T5 : vibration intacte avec la température qui tourne — RÉUSSI
+
+Même capture de 10 min que T1 (le plan prévoit qu'elle serve aux deux). Seuils de la section 5 du plan :
+
+| Critère | Seuil | Mesure |
+| --- | --- | --- |
+| Pertes (trous dans l'index) | 0 | 0 |
+| Trames corrompues (CRC) | 0 | 0 |
+| Débordements FIFO / mots perdus | 0 | 0 / 0 |
+| Erreurs SPI (ADXL355) | 0 | 0 |
+| ODR | 4 005–4 015 Hz | 4 009,0 Hz (2 410 336 jeux sur 601,23 s) |
+| Bruit x / y | 12–13 µg/√Hz ±20 % | 12,5 / 12,2 µg/√Hz |
+| Bruit z | 16–17 µg/√Hz ±20 % | 16,4 µg/√Hz |
+
+Le script de capture donne aussi `OVERALL: PASS` (gravité au repos 0,9960 g).
+
+## T2 : eau glacée — RÉUSSI au 4ᵉ bain valide
+
+Score de `rtd_report.py --test ice` : moyenne des 120 dernières secondes d'une capture de 300 s, seuil −1,0 à +1,0 °C, aucune faute. La sonde est restée dans le verre de r2 à r5.
+
+| Capture | Heure | Bain (notes de Rami) | Moyenne 120 s | Écart-type | Résultat |
+| --- | --- | --- | --- | --- | --- |
+| r1 | 22 h 03 | lancée avant que la sonde soit en place | +3,806 °C | 0,6852 | non valide (sonde en train de refroidir) |
+| r2 | 22 h 08 | 3 glaçons dans l'eau | +2,639 °C | 0,0360 | ÉCHEC |
+| r3 | 22 h 20 | plus de glaçons, plus petits | +1,244 °C | 0,0324 | ÉCHEC |
+| r4 | 22 h 32 | tous les glaçons écrasés | +1,038 °C | 0,0219 | ÉCHEC (de 0,038 °C) |
+| r5 | 22 h 44 | glace pilée tassée autour de la sonde | **+0,871 °C** | 0,0173 | **RÉUSSI** |
+
+Dans toutes les captures : 0 lecture en faute, 0 erreur SPI MAX31865, 0 erreur CRC.
+
+**Lecture [Interprétation, pas une mesure] :**
+- Chaque pas vers un vrai bain de point de glace (plus de surface de glace, moins d'eau libre, glace au contact de la gaine) a fait baisser la lecture. L'essentiel de l'écart de r2 venait donc du bain, pas de la sonde ni du câblage.
+- r5 commence à 1,025 °C (fin de r4) et finit entre 0,857 et 0,891 °C (un pas d'ADC, ≈ 0,034 °C), encore en légère baisse. +0,871 °C est donc une **borne haute** du décalage de la sonde, pas une valeur précise.
+- De r3 à r5, la sonde trempait aussi depuis plus longtemps : « meilleur bain » et « plus de temps » sont confondus.
+- Rien ne fixe le bain à 0,0 °C (pas de thermomètre de référence). La correction **−0,871 °C** est notée pour cette sonde, **non appliquée** dans le firmware ni dans le code Python. Ce n'est pas une calibration.
+
+## Fichiers
+
+Dans `data/measured/adxl355/raw/` sur le Mac (non ajoutés au dépôt avec ce document : 30–60 Mo chacun) :
+
+- `20261207-2115_adxl355_rtd-room_desk-flat_r1.csv` (T0, T1, T5)
+- `20261207-2203_adxl355_rtd-ice_desk-flat_r1.csv` (non valide)
+- `20261207-2208_adxl355_rtd-ice_desk-flat_r2.csv`, `…2220…_r3.csv`, `…2232…_r4.csv`, `…2244…_r5.csv` (T2)
+
+Graphiques correspondants (`*_noise.png`, `*_rtd.png`) dans `data/measured/adxl355/out/`.
+
+## Reste à faire
+
+- T3 (eau tiède, temps à 63 %, sans seuil) et T4 (fil retiré, puis remis, USB débranché à chaque manipulation).
+- Une fois T0–T5 réussis : mettre à jour `DECISIONS.md` (« PT100 reportée » → « PT100 ajoutée au banc »), comme prévu dans le plan, section 7.
