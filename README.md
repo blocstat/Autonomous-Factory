@@ -18,5 +18,49 @@ These files are instructions and planning artifacts, **not** a completed firmwar
 - `docs/CURSOR_SETUP.md` — open the repo in Cursor, select `.venv`, run the tests from the Testing panel.
 - `docs/PHASE0B_PHONE_SESSION.md` — phone-accelerometer session: setup, safety, phyphox, file naming, analysis.
 - `firmware/` — ESP-IDF skeleton for ESP32-S3. Heartbeat log only. Not built or flashed here.
-- `python/` — synthetic signal-processing harness and pytest suite. No serial port and no measured data.
-- `data/synthetic/` and `data/measured/` — synthetic output versus future recordings. Measured is empty.
+- `python/` — signal-processing harness, visit comparison, product demonstrator, and pytest suite.
+- `data/synthetic/` and `data/measured/` — synthetic output versus measured recordings (keep them separate).
+
+## Product Demonstrator V0.1 (exhaust fan visit 1 vs visit 2)
+
+Customer-readable HTML report from existing Phase 1 measured captures. Demonstration only — not a production monitoring system.
+
+### Runbook
+
+From the repository root (after `pip install -r python/requirements.txt`):
+
+```bash
+python python/scripts/product_demonstrator.py
+```
+
+Default inputs are the in-repo exhaust-plate captures for visit 1 (`20261129-*`) and visit 2 (`20261208-*`). Default output:
+
+`data/measured/adxl355/out/product_demonstrator_exhaust_v01.html` (gitignored; recreate with the command above).
+
+Open the HTML in a browser and print if needed. No network, CDN, or paid dependency is required.
+
+Engineering comparison (unchanged thresholds) remains:
+
+```bash
+R=data/measured/adxl355/raw
+python python/scripts/exhaust_visit_compare.py \
+  --ref $R/20261129-*_exhaust-plate_*.csv* \
+  --new $R/20261208-*_exhaust-plate_*.csv*
+# exit 0 = WITHIN REMOUNT SPREAD, 2 = CHANGED BEYOND REMOUNT SPREAD, 3 = NO VERDICT
+```
+
+Report generation succeeds for exit codes 0, 2 and 3; those codes are engineering outcomes embedded in the report, not report failures.
+
+### Architecture notes (V0.1)
+
+- Presentation: `python/af_signal/product_report.py` and `python/scripts/product_demonstrator.py`.
+- Analysis: reused as-is via `exhaust_visit_compare.load` and `af_signal.visit_compare.compare`.
+- Captures are read in place; raw data, calibration, firmware and acceptance bands are not modified.
+- Verdicts and integrity checks use RAW data (pre-registered). PT100 is descriptive; ice-bath offset not applied.
+
+### Known limitations (V0.1)
+
+- Single asset, two visits only.
+- Electrical-related spectral labels are not a confirmed fault class.
+- Absolute temperature accuracy remains provisional.
+- No remaining-life, health score, failure probability, automatic maintenance advice, or machine control.
