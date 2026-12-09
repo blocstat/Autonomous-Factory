@@ -17,3 +17,12 @@ Requirements:
 - Explain implementation and verification steps.
 - Avoid unnecessary dependencies and architecture changes.
 - Prioritize the current MVP over speculative features.
+
+Change budget:
+- Default budget: 200 changed lines per PR, tests included, unless the brief says otherwise.
+  Over budget → stop and explain in the PR; do not push the extra code.
+- Reuse existing functions before writing new ones; list what you reused in the PR.
+- No new abstraction layers, config systems or one-use helpers.
+- Handle only inputs that exist in the repo; fail loudly on anything else.
+- Review fixes: change only the numbered items, nothing else.
+- Every PR states: plan, `git diff --shortstat main`, tests before/after, acceptance output.
