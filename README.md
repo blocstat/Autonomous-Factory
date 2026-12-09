@@ -49,7 +49,7 @@ python python/scripts/exhaust_visit_compare.py \
 # exit 0 = WITHIN REMOUNT SPREAD, 2 = CHANGED BEYOND REMOUNT SPREAD, 3 = NO VERDICT
 ```
 
-Report generation succeeds for exit codes 0, 2 and 3; those codes are engineering outcomes embedded in the report, not report failures.
+Report generation succeeds for exit codes 0, 2 and 3; those codes are engineering outcomes embedded in the report, not report failures. The executive summary is generated from the computed verdict, ratios and bands (WITHIN, CHANGED and NO VERDICT each get their own wording). Site notes, the ice-bath disclosure and the visit-2 seating-angle note are attached only to the default 29 Nov vs 8 Dec exhaust-plate pair.
 
 ### Architecture notes (V0.1)
 

@@ -51,15 +51,16 @@ from af_signal.product_report import (  # noqa: E402
     default_limitations,
     default_site_hypotheses,
     render_html,
+    seating_equal_z,
+    spectrum_markers,
     spectrum_png_base64,
 )
 from af_signal.rtd import parse_rtd_lines  # noqa: E402
 from af_signal.visit_compare import (  # noqa: E402
     BANDS,
-    AXIS_Z,
     compare,
 )
-from af_signal.weight_test import ODR_FALLBACK_HZ, spectrum  # noqa: E402
+from af_signal.weight_test import spectrum  # noqa: E402
 from exhaust_visit_compare import EXIT, load  # noqa: E402
 
 DEFAULT_REF_GLOB = "data/measured/adxl355/raw/20261129-*_exhaust-plate_*.csv*"
@@ -210,25 +211,19 @@ def _integrity_rows(
     return rows
 
 
-def _median_line_z(summary, line: str) -> float:
-    vals = [c.levels[line][AXIS_Z] for g in summary.seatings.values() for c in g
-            if line in c.levels]
-    return float(np.median(vals)) if vals else float("nan")
-
-
 def _line_levels(result) -> LineLevels:
+    """Judged lines use visit_compare's seating-equal values. Other lines use the same weighting."""
     visit1: dict[str, float] = {}
     visit2: dict[str, float] = {}
     ratios: dict[str, float] = {}
     keys = list(BANDS) + ["240"]
-    # BANDS already includes 1x, 3x, 240+1x, broadband; add 240 for display.
     for key in dict.fromkeys(keys):
         if key in result.reference.level_z and key in result.later.level_z:
             a = result.reference.level_z[key]
             b = result.later.level_z[key]
         else:
-            a = _median_line_z(result.reference, key)
-            b = _median_line_z(result.later, key)
+            a = seating_equal_z(result.reference, key)
+            b = seating_equal_z(result.later, key)
         visit1[key] = a
         visit2[key] = b
         ratios[key] = (b / a) if a > 0 and np.isfinite(a) and np.isfinite(b) else float("nan")
@@ -247,44 +242,95 @@ def _pick_spectrum_capture(summary) -> str | None:
     return None
 
 
-def _asd_z(path: Path) -> tuple[np.ndarray, np.ndarray, float]:
+def _asd_z(path: Path) -> tuple[np.ndarray, np.ndarray, float] | None:
+    """ASD on this file's measured ODR. Missing ODR returns None (no fallback rate)."""
     loaded = load_capture_csv(path)
     try:
-        rate = float(loaded.header.get("odr_estimate_hz", ""))
-    except ValueError:
-        rate = ODR_FALLBACK_HZ
+        rate = float(loaded.header["odr_estimate_hz"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    if not np.isfinite(rate) or rate <= 0:
+        return None
     g = loaded.counts.astype(np.float64) / LSB_PER_G
     freqs, asd = spectrum(g, rate)
     return freqs, asd[:, 2], rate
 
 
-def _seating_note(result) -> str:
-    # Detect the documented ~2° / +0.031 g y seating on visit 2 remounts 1–2.
-    notes = [
-        "Mount check limit: 50 mg (0.05 g) vs visit-1 mean g on every axis (RAW).",
-    ]
-    later = result.later
-    ref_y = float(result.reference.mean_g[1]) if np.isfinite(result.reference.mean_g[1]) else None
-    flagged = []
-    for seat, group in sorted(later.seatings.items()):
-        for cap in group:
-            if "remount" not in cap.condition.lower():
-                continue
-            dy = cap.mean_g[1] - (ref_y if ref_y is not None else cap.mean_g[1])
-            if ref_y is not None and abs(dy) >= 0.025:
-                flagged.append(f"{cap.name}: y {dy:+.3f} g vs visit-1 mean")
-    if flagged:
-        notes.append(
-            "Visit 2 remount seating deviation (documented): magnet turned about 2° on "
-            "remounts 1–2 (y about +0.031 g), within the 50 mg limit. Observed: "
-            + "; ".join(flagged[:4])
-            + (" …" if len(flagged) > 4 else "")
-            + "."
+def _documented_pair(ref_paths: list[Path], new_paths: list[Path]) -> bool:
+    """True only for the V0.1 exhaust-plate visit files this report was written to describe."""
+    def _ok(paths: list[Path], prefix: str) -> bool:
+        if not paths:
+            return False
+        return all(
+            path.name.startswith(prefix) and "exhaust-plate" in path.name
+            for path in paths
         )
+
+    return _ok(ref_paths, "20261129") and _ok(new_paths, "20261208")
+
+
+def _origin_label(paths: list[Path]) -> str:
+    """measured, synthetic, or unavailable. Mixed measured+synthetic is rejected by the caller."""
+    labels: set[str] = set()
+    for path in paths:
+        try:
+            header = load_capture_csv(path).header
+        except (OSError, ValueError):
+            labels.add("unavailable")
+            continue
+        blob = " ".join(
+            header.get(key, "") for key in ("sensor", "note", "data_origin", "condition")
+        ).lower()
+        if "synthetic" in blob:
+            labels.add("synthetic")
+        elif header.get("data_origin") == "adxl355":
+            labels.add("measured")
+        else:
+            labels.add("unavailable")
+    if labels == {"measured"}:
+        return "measured"
+    if labels == {"synthetic"}:
+        return "synthetic"
+    if "synthetic" in labels and "measured" in labels:
+        raise ValueError(
+            "unsupported input combination: synthetic and measured captures in one report"
+        )
+    return "unavailable"
+
+
+def _seating_note(result, *, documented: bool) -> str:
+    notes = [
+        "Mount check limit: 50 mg (0.05 g) versus the visit-1 mean on each axis (RAW).",
+    ]
+    ref_mean = result.reference.mean_g
+    ref_y = float(ref_mean[1]) if ref_mean is not None and np.isfinite(ref_mean[1]) else None
+    observed: list[str] = []
+    documented_hits: list[str] = []
+    for _seat, group in sorted(result.later.seatings.items()):
+        for cap in group:
+            if "remount" not in cap.condition.lower() or ref_y is None:
+                continue
+            dy = float(cap.mean_g[1]) - ref_y
+            if abs(dy) < 0.025:
+                continue
+            observed.append(f"{cap.name}: y {dy:+.3f} g versus visit-1 mean")
+            name = cap.name.lower()
+            if documented and ("remount" in name) and ("_r1" in name or "_r2" in name) and dy > 0:
+                documented_hits.append(cap.name)
+    if observed:
+        notes.append("Computed remount y offsets at or above 25 mg: " + "; ".join(observed[:6]) + ".")
     else:
+        notes.append("No kept remount capture shows a y offset at or above 25 mg versus the visit-1 mean.")
+    if documented and documented_hits:
         notes.append(
-            "No remount seating exceeded the documented ~2° / ~+0.031 g y note pattern "
-            "in the kept captures summary (see integrity table for per-file mean-g notes)."
+            "Documented for this 8 Dec 2026 visit only: remounts 1–2 had the magnet turned "
+            "about 2° (y about +0.031 g), within the 50 mg limit. "
+            f"Matching kept files: {', '.join(documented_hits[:4])}."
+        )
+    elif not documented:
+        notes.append(
+            "The about-2° seating note from the documented 8 Dec 2026 visit is not applied "
+            "to this input set."
         )
     return " ".join(notes)
 
@@ -317,8 +363,8 @@ def _odr_range(paths: list[Path]) -> str:
 def _plate_temp_range(rows: list[IntegrityRow]) -> str:
     temps = [r.plate_temp_c for r in rows if r.plate_temp_c is not None and np.isfinite(r.plate_temp_c)]
     if not temps:
-        return "unavailable (visit 1 has no plate PT100 series in these captures)"
-    return f"{min(temps):.2f}–{max(temps):.2f} °C as read (offset not applied)"
+        return "unavailable"
+    return f"{min(temps):.2f}–{max(temps):.2f} °C as read from these captures (offset not applied)"
 
 
 def build_report(
@@ -341,6 +387,9 @@ def build_report(
     if not ref_paths or not new_paths:
         raise FileNotFoundError("need at least one --ref and one --new capture")
 
+    origin = _origin_label(ref_paths + new_paths)
+    documented = origin == "measured" and _documented_pair(ref_paths, new_paths)
+
     ref = [load(p) for p in ref_paths]
     new = [load(p) for p in new_paths]
     result = compare(ref, new)
@@ -353,30 +402,53 @@ def build_report(
     levels = _line_levels(result)
 
     spectrum_b64 = None
-    spectrum_caption = "Spectrum chart unavailable."
+    spectrum_caption = "Spectrum chart unavailable (missing spectrum or measured sample rate)."
     name1 = _pick_spectrum_capture(result.reference)
     name2 = _pick_spectrum_capture(result.later)
     path_by_name = {p.name: p for p in ref_paths + new_paths}
     if name1 and name2 and name1 in path_by_name and name2 in path_by_name:
-        f1, a1, _r1 = _asd_z(path_by_name[name1])
-        f2, a2, _r2 = _asd_z(path_by_name[name2])
-        # Align on the shorter frequency grid (same ODR → nearly identical).
-        n = min(f1.size, f2.size)
-        speed = result.reference.speed_hz if np.isfinite(result.reference.speed_hz) else 28.64
-        markers = [
-            ("1×", speed),
-            ("BPF", BLADE_COUNT * speed),
-            ("240", 240.0),
-            ("240+1×", 240.0 + speed),
-        ]
-        spectrum_b64 = spectrum_png_base64(f1[:n], a1[:n], a2[:n], markers)
-        spectrum_caption = (
-            f"Measured RAW z-axis ASD from kept captures {_short_id(path_by_name[name1])} "
-            f"(visit 1) and {_short_id(path_by_name[name2])} (visit 2). "
-            "Units: g/√Hz. Not synthetic."
-        )
+        series1 = _asd_z(path_by_name[name1])
+        series2 = _asd_z(path_by_name[name2])
+        if series1 is None or series2 is None:
+            spectrum_caption = (
+                "Spectrum chart unavailable: a selected capture has no measured ODR. "
+                "No fallback sample rate is used."
+            )
+        else:
+            f1, a1, rate1 = series1
+            f2, a2, rate2 = series2
+            marker_speed = result.reference.speed_hz
+            if not np.isfinite(marker_speed):
+                marker_speed = result.later.speed_hz
+            markers = spectrum_markers(marker_speed, BLADE_COUNT)
+            spectrum_b64 = spectrum_png_base64(f1, a1, f2, a2, markers)
+            origin_word = "Measured" if origin == "measured" else origin.capitalize()
+            spectrum_caption = (
+                f"{origin_word} RAW z-axis ASD from kept captures "
+                f"{_short_id(path_by_name[name1])} (visit 1, ODR {rate1:.2f} Hz) and "
+                f"{_short_id(path_by_name[name2])} (visit 2, ODR {rate2:.2f} Hz). "
+                "Each trace uses its own frequency grid. Units: g/√Hz."
+            )
 
-    speed = result.later.speed_hz if np.isfinite(result.later.speed_hz) else result.reference.speed_hz
+    speed_for_bpf = result.later.speed_hz if np.isfinite(result.later.speed_hz) else float("nan")
+    if documented:
+        temperature_qualification = (
+            "Applies only to the PT100 used with the documented 8 Dec 2026 exhaust visit. "
+            "PT100 is descriptive only. The originally designated final ice-water test "
+            "failed at +1.038 °C (r4). The additional run measured +0.871 °C (r5) and was "
+            "selected after its result was observed. The proposed offset (−0.87 °C) was "
+            "not applied. Absolute temperature accuracy remains provisional. "
+            "Plate temperatures in this report are the values read from these captures."
+        )
+        hypotheses = default_site_hypotheses()
+    else:
+        temperature_qualification = (
+            "Ice-bath qualification and plate-temperature notes from the documented "
+            "7–8 Dec 2026 records are not applied to this input set. "
+            "Any plate temperature shown is as read from these captures only; "
+            "an offset is not applied. If none is listed, plate temperature is unavailable."
+        )
+        hypotheses = ()
     model = ReportModel(
         asset_name="Wall exhaust fan (magnet mount tag: exhaust-plate)",
         visit1_label="Visit 1",
@@ -385,10 +457,10 @@ def build_report(
         visit2_dates=_date_span(new),
         sensor="ADXL355 (EVAL-ADXL355-PMDZ), ±2 g, magnet mount",
         odr_range_hz=_odr_range(ref_paths + new_paths),
-        speed_hz=float(speed) if np.isfinite(speed) else float("nan"),
-        speed_rpm=float(speed * 60.0) if np.isfinite(speed) else float("nan"),
+        speed_hz=float(speed_for_bpf) if np.isfinite(speed_for_bpf) else float("nan"),
+        speed_rpm=float(speed_for_bpf * 60.0) if np.isfinite(speed_for_bpf) else float("nan"),
         blade_count=BLADE_COUNT,
-        bpf_hz=float(BLADE_COUNT * speed) if np.isfinite(speed) else float("nan"),
+        bpf_hz=float(BLADE_COUNT * speed_for_bpf) if np.isfinite(speed_for_bpf) else float("nan"),
         capture_ids_visit1=tuple(_short_id(p) for p in ref_paths),
         capture_ids_visit2=tuple(_short_id(p) for p in new_paths),
         comparison=result,
@@ -397,7 +469,7 @@ def build_report(
         spectrum_png_b64=spectrum_b64,
         spectrum_caption=spectrum_caption,
         plate_temp_range_c=_plate_temp_range(integrity),
-        seating_note=_seating_note(result),
+        seating_note=_seating_note(result, documented=documented),
         git_commit=_git_commit(repo),
         generated_at=datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
         analysis_notes=default_analysis_notes(),
@@ -408,14 +480,10 @@ def build_report(
             "docs/PHASE1_EXHAUST_FAN_VISIT2_PREREG.md. Optional calibrated display "
             "(--calibrated on other scripts) is not applied in this V0.1 verdict path."
         ),
-        temperature_qualification=(
-            "PT100 is descriptive only. The originally designated final ice-water test "
-            "failed at +1.038 °C (r4). The additional run measured +0.871 °C (r5) and was "
-            "selected after its result was observed. The proposed offset (−0.87 °C) was "
-            "not applied. Absolute temperature accuracy remains provisional. "
-            "Visit-2 plate read about 15.03–15.07 °C as reported in the result note."
-        ),
-        site_hypotheses=default_site_hypotheses(),
+        temperature_qualification=temperature_qualification,
+        site_hypotheses=hypotheses,
+        data_origin=origin,
+        context_applies=documented,
     )
     return render_html(model), result, compare_exit
 
