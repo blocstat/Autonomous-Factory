@@ -236,3 +236,20 @@ What this shows:
 
 After seeing this data the stuck-data limit for noise was lowered from 11 to 5 µg/√Hz (y measured 12.0, too close to 11). All three captures passed under the original limits as well.
 
+## Verification record — 9 December 2026 (Linux re-run of the Python harness)
+
+This run was on a Linux host (`Linux 6.12.115+ x86_64`), not the MacBook Pro. `/usr/bin/python3` is Python 3.12.3. `python3 -m venv .venv` failed until `python3.12-venv` was installed with apt, because `ensurepip` was missing. The venv was then created with that Python 3.12.3. No packages were added beyond `python/requirements.txt`. No test was edited. No serial port was opened. `idf.py` and Ninja were absent, so `idf.py build` was not run here. The 22 November 2026 records above remain the firmware build and flash evidence.
+
+Installed into `.venv`: pip 26.3, NumPy 2.5.5, SciPy 1.18.1, Matplotlib 3.11.2, pytest 8.4.2, pyserial 3.5. Those five are pinned in `python/requirements.txt` from this run. The 18 November Mac record used Python 3.11, NumPy 2.4.6, and SciPy 1.17.1. This pin is the set that passed on this Linux interpreter. The Mac was not re-tested.
+
+| Command | Result |
+| --- | --- |
+| `python3 -m venv .venv` after installing `python3.12-venv` | Exit 0. Interpreter `.venv/bin/python` is Python 3.12.3. |
+| `.venv/bin/python -m pip install --upgrade pip` | Exit 0. pip 26.3. |
+| `.venv/bin/python -m pip install -r python/requirements.txt` | Exit 0. Versions listed above, in `.venv` only. |
+| `.venv/bin/python -m pytest python -q` | Exit 0. `234 passed in 47.75s`. |
+| `.venv/bin/python python/scripts/preview_synthetic.py` | Exit 0. Printed `data_origin=synthetic` and wrote `preview`, `fan_baseline`, and `fan_imbalance` CSV and PNG files under `data/synthetic/out/`. |
+| `idf.py set-target` and `idf.py build` | Not run. `idf.py` and Ninja were absent on this host. |
+
+The first line of `preview.csv` is `# data_origin: synthetic`. The next header line is `# not_a_sensor_measurement: true`. These files are generated output, not a recording. Nothing was flashed.
+

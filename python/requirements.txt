@@ -1,5 +1,7 @@
-numpy>=1.26,<3
-scipy>=1.11,<2
-matplotlib>=3.8,<4
-pytest>=8,<9
-pyserial>=3.5,<4
+# Pinned to the Linux Python 3.12.3 run on 9 December 2026 (234 pytest passed).
+# The 18 November 2026 Mac record used Python 3.11, NumPy 2.4.6, and SciPy 1.17.1.
+numpy==2.5.5
+scipy==1.18.1
+matplotlib==3.11.2
+pytest==8.4.2
+pyserial==3.5
