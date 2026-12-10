@@ -115,12 +115,13 @@ def _status_field(text_lines: list[str], key: str) -> str:
     return "unavailable"
 
 
-def _plate_temp(text_lines: list[str]) -> float | None:
+def _plate_temp(text_lines: list[str]) -> tuple[float, float, float] | None:
+    """Per-capture mean and the min/max of individual readings. Offset is not applied."""
     readings = parse_rtd_lines(text_lines)
-    temps = [r.temp_c for r in readings if r.temp_c == r.temp_c]  # not NaN
+    temps = [r.temp_c for r in readings if np.isfinite(r.temp_c)]
     if not temps:
         return None
-    return float(np.median(temps))
+    return float(np.mean(temps)), float(min(temps)), float(max(temps))
 
 
 def _short_id(path: Path) -> str:
@@ -204,8 +205,10 @@ def _integrity_rows(
                 spi_errors=_status_field(loaded.text_lines, "spi_errors"),
                 sensor_values=sensor_txt,
                 mount_note=mount_note,
-                plate_temp_c=_plate_temp(loaded.text_lines),
+                plate_temp_c=None if (stats := _plate_temp(loaded.text_lines)) is None else stats[0],
                 kept=path.name in kept_names,
+                reading_min_c=None if stats is None else stats[1],
+                reading_max_c=None if stats is None else stats[2],
             )
         )
     return rows
@@ -361,10 +364,17 @@ def _odr_range(paths: list[Path]) -> str:
 
 
 def _plate_temp_range(rows: list[IntegrityRow]) -> str:
-    temps = [r.plate_temp_c for r in rows if r.plate_temp_c is not None and np.isfinite(r.plate_temp_c)]
-    if not temps:
+    """Range of per-capture means, plus the span of individual readings. Visit 2 when present."""
+    pool = [r for r in rows if r.visit == "Visit 2" and r.plate_temp_c is not None]
+    if not pool:
+        pool = [r for r in rows if r.plate_temp_c is not None and np.isfinite(r.plate_temp_c)]
+    means = [r.plate_temp_c for r in pool if r.plate_temp_c is not None and np.isfinite(r.plate_temp_c)]
+    los = [r.reading_min_c for r in pool if r.reading_min_c is not None and np.isfinite(r.reading_min_c)]
+    his = [r.reading_max_c for r in pool if r.reading_max_c is not None and np.isfinite(r.reading_max_c)]
+    if not means or not los or not his:
         return "unavailable"
-    return f"{min(temps):.2f}–{max(temps):.2f} °C as read from these captures (offset not applied)"
+    return (f"{min(means):.2f}–{max(means):.2f} °C (range of per-capture means; "
+            f"individual readings {min(los):.2f}–{max(his):.2f} °C), as read, offset not applied")
 
 
 def build_report(

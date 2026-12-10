@@ -173,6 +173,23 @@ def test_measured_ingestion_and_report_builds(tmp_path: Path):
     assert "+1.038" in html
     assert "Résumé (français)" in html
     assert "inférieur à la visite 1" in html
+    assert "per-capture means" in html
+    assert "A planned evening visit 3, with the same rule, will help separate these possible causes." in html
+    assert "Une 3e visite prévue en soirée, avec la même règle, aidera à séparer ces causes possibles." in html
+    french = html.split("Résumé (français)", 1)[1].split("<h2>Asset overview</h2>", 1)[0]
+    for english_hyp in (
+        "Morning visit (visit 2) vs evening visit",
+        "Outdoor air about",
+        "Building elevator back in service",
+    ):
+        assert english_hyp not in french
+    assert "Ascenseur de l" in french
+    opening = html.split("<h2>Executive summary</h2>", 1)[1].split("</p>", 1)[0]
+    for banned in ("remount spread", "pre-registered", "band", "1×", "3×", "asd", "raw", "hz",
+                   "improved", "better", "worse", "healthier"):
+        assert banned not in opening.lower()
+    assert "about one third" in opening
+    assert "did not change" in opening
 
 
 @pytest.mark.skipif(
@@ -227,6 +244,13 @@ def test_visit1_against_itself_report_within(tmp_path: Path):
     assert "+1.038" not in html
     assert "elevator" not in lowered
     assert "not applied to this input set" in html
+    assert "planned evening visit 3" not in html
+    assert "3e visite" not in html
+    opening = html.split("<h2>Executive summary</h2>", 1)[1].split("</p>", 1)[0]
+    assert "chang" not in opening.lower()
+    for banned in ("remount spread", "pre-registered", "band", "1×", "3×", "asd", "raw", "hz",
+                   "improved", "better", "worse", "healthier"):
+        assert banned not in opening.lower()
 
 
 # ---------------------------------------------------------------- narrative fixtures

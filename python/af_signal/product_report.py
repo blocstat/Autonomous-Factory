@@ -57,6 +57,8 @@ class IntegrityRow:
     mount_note: str
     plate_temp_c: float | None
     kept: bool
+    reading_min_c: float | None = None
+    reading_max_c: float | None = None
 
 
 @dataclass(frozen=True)
@@ -379,6 +381,74 @@ def describe_origin(model: ReportModel, lang: str) -> str:
     return "Origine des données : indisponible. Ces entrées ne sont pas décrites comme des mesures de machine."
 
 
+def _bucket(ratio: float) -> str:
+    """Word bucket for the plain opening. Not used for the exact-ratio lines."""
+    if not np.isfinite(ratio):
+        return "missing"
+    if 0.85 <= ratio <= 1.15:
+        return "same"
+    if ratio <= 0.42:
+        return "third"
+    if ratio <= 0.58:
+        return "half"
+    if ratio <= 0.78:
+        return "two_thirds"
+    return "other"
+
+
+def _plain_opening(model: ReportModel, lang: str) -> str:
+    """2–3 sentences for a maintenance manager. No spectra, bands, or axis labels."""
+    result = model.comparison
+    verdict = result.verdict
+    dated = "2026-11-29" in model.visit1_dates
+    when = "29 November" if dated else "the earlier visit"
+    when_fr = "29 novembre" if dated else "la visite précédente"
+    fr_que = "que le " if dated else "que "
+    if verdict == NO_VERDICT:
+        if lang == "fr":
+            return ("Cette visite ne permet pas de conclure. Aucune cause n'est énoncée. "
+                    "Ce n'est pas un diagnostic de panne.")
+        return ("This visit does not support a conclusion. No cause is stated. "
+                "This is not a fault diagnosis.")
+    speed_same = np.isfinite(result.speed_change_pct) and abs(result.speed_change_pct) <= SPEED_CHANGE_PCT
+    mech = _bucket(result.ratios.get("1x", float("nan"))) == "same" and _bucket(
+        result.ratios.get("3x", float("nan"))) == "same"
+    elec = _bucket(result.ratios.get("240+1x", float("nan")))
+    broad = _bucket(result.ratios.get(BROADBAND, float("nan")))
+    fell_en = {"third": "fell to about one third", "half": "fell to about half",
+               "two_thirds": "fell by about one third", "same": "stayed at the same level"}
+    fell_fr = {"third": "est passée à environ un tiers", "half": "est passée à environ la moitié",
+               "two_thirds": "a baissé d'environ un tiers", "same": "est restée au même niveau"}
+    if verdict == WITHIN or (mech and elec == "same" and broad == "same" and speed_same):
+        if lang == "fr":
+            return (f"Le ventilateur a tourné à la même vitesse {fr_que}{when_fr}, et sa vibration "
+                    "mécanique principale (arbre et pales) est restée au même niveau. La vibration "
+                    "globale est restée au même niveau. Ce n'est pas un diagnostic de panne.")
+        return (f"The fan ran at the same speed as on {when}, and its main mechanical vibration "
+                "(shaft and blades) stayed at the same level. Overall vibration stayed at the same "
+                "level. This is not a fault diagnosis.")
+    elec_en = fell_en.get(elec, "moved")
+    broad_en = fell_en.get(broad, "moved")
+    elec_fr = fell_fr.get(elec, "a bougé")
+    broad_fr = fell_fr.get(broad, "a bougé")
+    if elec == "third":
+        elec_en = f"fell to about one third of its {when} level"
+        elec_fr = ("est passée à environ un tiers de son niveau du 29 novembre" if dated
+                   else "est passée à environ un tiers")
+    mech_en = ("did not change" if mech else "is not the same")
+    mech_fr = ("n'a pas varié" if mech else "n'est pas la même")
+    speed_en = "ran at the same speed" if speed_same else "did not run at the same speed"
+    speed_fr = "a tourné à la même vitesse" if speed_same else "n'a pas tourné à la même vitesse"
+    if lang == "fr":
+        return (f"Le ventilateur {speed_fr} {fr_que}{when_fr}, et sa vibration mécanique principale "
+                f"(arbre et pales) {mech_fr}. Une composante vibratoire liée à l'électricité {elec_fr}, "
+                f"et la vibration globale {broad_fr}. La cause n'est pas encore connue : c'est un "
+                "changement mesuré, pas un diagnostic de panne.")
+    return (f"The fan {speed_en} as on {when}, and its main mechanical vibration (shaft and blades) "
+            f"{mech_en}. One electrically related vibration component {elec_en}, and overall vibration "
+            f"{broad_en}. The cause is not known yet: this is a measured change, not a fault diagnosis.")
+
+
 def executive_sentences(model: ReportModel, lang: str) -> list[str]:
     """Plain-language summary built from the computed verdict, ratios and bands."""
     if lang not in ("en", "fr"):
@@ -387,6 +457,7 @@ def executive_sentences(model: ReportModel, lang: str) -> list[str]:
     verdict = result.verdict
     conclude = verdict in (WITHIN, CHANGED)
     sentences = [
+        _plain_opening(model, lang),
         describe_origin(model, lang),
         describe_integrity(model.integrity, lang),
         describe_speed(result, lang, conclude=conclude),
@@ -463,16 +534,23 @@ def executive_sentences(model: ReportModel, lang: str) -> list[str]:
         else:
             sentences.append(f"Verdict technique : {verdict}. Aucun texte n'est attaché à un verdict inconnu.")
 
-    if model.context_applies and model.site_hypotheses and verdict != NO_VERDICT:
+    if model.context_applies and verdict != NO_VERDICT:
+        hyps = default_site_hypotheses(lang)
         if lang == "en":
             sentences.append(
                 "Unverified hypotheses from the documented site notes for this visit pair only "
-                "(not confirmed by these measurements): " + " ".join(model.site_hypotheses)
+                "(not confirmed by these measurements): " + " ".join(hyps)
             )
         else:
             sentences.append(
                 "Hypothèses non vérifiées, uniquement pour cette paire de visites documentée "
-                "(non confirmées par ces mesures) : " + " ".join(model.site_hypotheses)
+                "(non confirmées par ces mesures) : " + " ".join(hyps)
+            )
+        if verdict == CHANGED:
+            sentences.append(
+                "A planned evening visit 3, with the same rule, will help separate these possible causes."
+                if lang == "en" else
+                "Une 3e visite prévue en soirée, avec la même règle, aidera à séparer ces causes possibles."
             )
     elif not model.context_applies:
         if lang == "en":
@@ -879,8 +957,18 @@ footer {{
 """
 
 
-def default_site_hypotheses() -> tuple[str, ...]:
+def default_site_hypotheses(lang: str = "en") -> tuple[str, ...]:
     """Hypotheses from documented visit-2 site notes (unverified; attributed)."""
+    if lang == "fr":
+        return (
+            "Visite le matin (visite 2) contre le soir (visite 1) — notes de site, "
+            "document de résultat de la visite 2.",
+            "Air extérieur d'environ −2 °C (visite 2) contre environ 10 °C (visite 1) — "
+            "rapporté sur place par l'opérateur ; non mesuré par le montage.",
+            "Ascenseur de l'immeuble remis en service pour essais à la visite 2 "
+            "(hors service à la visite 1) — notes de site ; on ne sait pas s'il partage "
+            "l'alimentation électrique du ventilateur.",
+        )
     return (
         "Morning visit (visit 2) vs evening visit (visit 1) — site notes, visit-2 result doc.",
         "Outdoor air about −2 °C (visit 2) vs about 10 °C (visit 1) — reported by operator on site; "
