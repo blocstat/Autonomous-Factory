@@ -1,6 +1,6 @@
 # Wall exhaust fan, visit 3: did the visit-2 change stay, and why? (pre-registered)
 
-**Status:** draft written on 10 December 2026, before any visit-3 capture. Rami can change anything here until he approves it. **Nothing here changes after the first visit-3 capture.** Approval line (to fill in): _approved by Rami on ___ at ___ Toronto, before any visit-3 capture._
+**Status:** draft written on 10 December 2026, before any visit-3 capture. **Rami approved the plan ("Plan appouve") at 1:37 PM Toronto on 11 December 2026, before any visit-3 capture.** He had approved the probe-off block (block 4) separately at 1:34 PM the same day. **Nothing here changes after the first visit-3 capture.**
 
 **Question.** On visit 2 (8 Dec, morning) the strongest line, 240+1× (268.6 Hz) on z, read **0.35×** its visit-1 level, and broadband read 0.67×. Speed, 1× and blade pass did not move. The rule's verdict was CHANGED BEYOND REMOUNT SPREAD, cause unknown (`docs/PHASE1_EXHAUST_FAN_VISIT2_RESULT_2026-12-08.md`). Visit 3 asks:
 1. Does the change stay? (Same rule as visit 2, unchanged.)
