@@ -97,6 +97,19 @@ def test_probe_sides_take_the_last_steady_seating_and_skip_bad_data():
     assert probe_sides(caps[:11]) == ([], [])
 
 
+def test_bad_first_probe_off_preserves_final_steady_seating():
+    sys.path.insert(0, str(SCRIPTS))
+    from exhaust_visit3_checks import probe_sides
+
+    conditions = ["steady", "remount", "steady", "steady", "probe-off", "probe-off", "probe-off"]
+    captures = [_cap(i, condition) for i, condition in enumerate(conditions)]
+    captures[4] = _cap(4, "probe-off", problems=("CRC error",))
+
+    on, off = probe_sides(captures)
+    assert on == captures[2:4]
+    assert off == captures[5:7]
+
+
 def test_measured_floor_shape_zones_visits_1_and_2():
     v1 = sorted(RAW.glob("20261129-*_exhaust-plate_*.csv*"))
     v2 = sorted(RAW.glob("20261208-*_exhaust-plate_*.csv"))
