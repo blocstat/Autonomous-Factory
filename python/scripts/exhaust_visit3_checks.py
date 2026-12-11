@@ -62,9 +62,9 @@ def probe_sides(captures):
     caps = sorted(captures, key=lambda c: c.time)
     clean = [c for c in caps if not c.problems and np.isfinite(c.speed_hz)]
     off = [c for c in clean if c.condition == "probe-off"]
-    if not off:
+    first_off = next((c.time for c in caps if c.condition == "probe-off"), None)
+    if first_off is None:
         return [], []
-    first_off = min(c.time for c in off)
     on: list = []
     for c in reversed([c for c in caps if c.time < first_off]):
         if c.condition != "steady":
@@ -117,6 +117,13 @@ def main(argv=None) -> int:
             print(f"    {label}: {c.name}  240+1x z {c.levels['240+1x'][AXIS_Z] * 1e3:6.1f} mg  "
                   f"floor shape {floors[c.name]:.2f}  mean g "
                   + " ".join(f"{v:+.4f}" for v in c.mean_g))
+    if on and off:
+        pair = []
+        for label, group in (("on", on), ("off", off)):
+            median = float(np.median([c.levels["240+1x"][AXIS_Z] for c in group]))
+            zone = where_level(median, lv["visit 1"], lv["visit 2"])
+            pair.append(f"{label} {median * 1e3:.1f} mg ({zone})")
+        print(f"    Same seating: {' -> '.join(pair)}; off/on {ratio:.3f}x ({result})")
     print(f"    RESULT: {result}  ({why})")
     return 0
 
