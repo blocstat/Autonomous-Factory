@@ -163,13 +163,18 @@ Code: `python/af_signal/visit3.py`, script `python/scripts/exhaust_visit3_checks
 | **At visit-2 level** | The drop stays, in the evening too. Time of day (A) alone is ruled out. Still open: probe (D, see step 2), weather (B, if cold again), elevator (C), firmware (E), the fan (F). |
 | **At neither** | The line moves from visit to visit by more than a remount explains. The bands may be too tight for this machine over weeks. Report and rethink the bands before visit 4, by a new rule written before visit 4's data. |
 
-**Step 2, the probe test (check 3):**
+**Step 2, the same-seating probe test (check 3).** _Amended on 11 Dec 2026 (PR #36), after Rami's 1:37 PM approval and before any visit-3 capture: wording of this step and the probe-on/off pairing in the script only. Thresholds unchanged. Rami approved the amended wording at 2:08 PM Toronto._ Use the clean block 3 captures immediately before the first file labelled `probe-off`, then the clean block 4 captures. Report both medians in mg, their historical zones from check 1, and the off/on ratio together. The visit-wide median belongs to step 1.
 
-| Probe test | Reading |
+| Paired observation | Interpretation |
 | --- | --- |
-| **PROBE EFFECT** (line rises with the probe off) | The probe and tape change what the sensor sees. That fits the visit-2 drop being caused, at least partly, by our own setup. Next: keep the probe at least 10 cm from the magnet (or off this plate), and start a new baseline with that layout. |
-| **NO PROBE EFFECT** | The probe is ruled out as the cause. |
-| **UNCLEAR** or **VOID** | No conclusion on the probe. |
+| Starts at visit-2 level and rises to visit-1 level after removal | Supports a contribution from the probe and tape to the earlier drop. |
+| Starts and stays at visit-2 level within the no-effect band | Removal had little measurable effect under visit-3 conditions. The earlier drop remains unexplained. |
+| Already at visit-1 level before removal | Recovery occurred with the probe attached. Report any subsequent change separately. |
+| Starts between the visit-1 and visit-2 levels | Report both medians and the ratio class. The pair cannot show whether the probe explains the visit-2 drop. |
+| Falls to 0.80× or less (PROBE EFFECT, downward), or lands between historical levels | Report direction and magnitude. An effect in this visit may explain only part of the earlier drop or run in the opposite direction. |
+| UNCLEAR or VOID | Keep the classification. The pair does not establish a probe effect. |
+
+**If the result is PROBE EFFECT, in either direction:** the probe and tape change what the sensor sees. From the next visit, keep the probe at least 10 cm from the magnet (or off this plate), and start a new baseline with that layout.
 
 **Step 3, the floor shape (check 2)**, tests the post-hoc hypothesis:
 - If the line and the floor shape move together (both visit-1, or both visit-2), it supports "the plate's response near 260–280 Hz changed", not the motor's electrical forces alone.
