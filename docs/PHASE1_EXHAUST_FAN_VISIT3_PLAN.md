@@ -163,6 +163,16 @@ Code: `python/af_signal/visit3.py`, script `python/scripts/exhaust_visit3_checks
 | **At visit-2 level** | The drop stays, in the evening too. Time of day (A) alone is ruled out. Still open: probe (D, see step 2), weather (B, if cold again), elevator (C), firmware (E), the fan (F). |
 | **At neither** | The line moves from visit to visit by more than a remount explains. The bands may be too tight for this machine over weeks. Report and rethink the bands before visit 4, by a new rule written before visit 4's data. |
 
+**Step 1 if the visit runs in the morning.** _Added on 12 Dec 2026 at 7:48 AM Toronto, before any visit-3 capture, when Rami started visit 3 on a Saturday morning instead of an evening. Nothing else changes: the verdict rule, the bands, the extra checks and their limits are as approved._ A morning visit repeats visit 2's hour (7:50 AM), so it can't test time of day the way an evening visit would. Read check 1 this way instead:
+
+| Visit 3 (morning), 240+1× z | Reading |
+| --- | --- |
+| **At visit-1 level** | The visit-2 drop did not stay, at the same hour. Time of day (A) alone is ruled out, and so is the firmware (E). The elevator (C) is ruled out if it is in service. Weather (B) fits only if visit 3 is clearly milder than visit 2's −2 °C. |
+| **At visit-2 level** | The drop stays at the same hour. Time of day (A) is still possible; an evening visit is still needed to test it. Still open: probe (D, see step 2), weather (B), elevator (C), firmware (E), the fan (F). |
+| **At neither** | As above. |
+
+Weekday against weekend is a further difference from visit 2 (Tuesday): write it down, and treat it as part of "building load" (A).
+
 **Step 2, the same-seating probe test (check 3).** _Amended on 11 Dec 2026 (PR #36), after Rami's 1:37 PM approval and before any visit-3 capture: wording of this step and the probe-on/off pairing in the script only. Thresholds unchanged. Rami approved the amended wording at 2:08 PM Toronto._ Use the clean block 3 captures immediately before the first file labelled `probe-off`, then the clean block 4 captures. Report both medians in mg, their historical zones from check 1, and the off/on ratio together. The visit-wide median belongs to step 1.
 
 | Paired observation | Interpretation |
